@@ -72,7 +72,7 @@ export default function Header({ initialUser }) {
               我的會議
             </button>
             <button onClick={handleGoAiScheduling} className="hover:text-blue-600">
-              AI 排程
+              AI 協助排程
             </button>
             <button
               onClick={handleGoCreateMeeting}
