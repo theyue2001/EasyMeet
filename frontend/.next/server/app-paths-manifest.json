@@ -1,0 +1,7 @@
+{
+  "/meeting/[code]/page": "app/meeting/[code]/page.js",
+  "/page": "app/page.js",
+  "/AiSchedulingPage/page": "app/AiSchedulingPage/page.js",
+  "/CreateMeetingPage/page": "app/CreateMeetingPage/page.js",
+  "/meetingtime/page": "app/meetingtime/page.js"
+}

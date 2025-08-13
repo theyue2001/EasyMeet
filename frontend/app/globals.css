@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+body{
+  /* background-image: url('/images/calendar-bg.jpg'); */
+  overflow-x: hidden;
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  position: relative;
+  background-color: #f0f0f0;
+  color: black;
+  
+  .fc-button.fc-customDay-button,
+  .fc-button.fc-customWeek-button,
+  .fc-button.fc-customMonth-button,
+  .fc-button.fc-customPrev-button,
+  .fc-button.fc-customNext-button,
+  .fc-button.fc-customToday-button {
+    @apply text-white bg-blue-600 border-white hover:bg-blue-100 hover:border-white hover:text-blue-600;
+  }
+}
