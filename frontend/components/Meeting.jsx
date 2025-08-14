@@ -13,7 +13,7 @@ export default function Meeting() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
 
   // 載入會議資料
-    useEffect(() => {
+  useEffect(() => {
 
   fetch(`http://localhost:8080/api/meetings/${code}`, {
     method: 'GET',
@@ -49,7 +49,9 @@ export default function Meeting() {
     })
     .then(data => {
       setSlotCounts(data);
-      setMaxCount(Math.max(...Object.values(data), 1));
+      // 計算最大數
+      const counts = Object.values(data).map(v => v.count);
+      setMaxCount(Math.max(...counts, 1));
     })
     .catch(err => {
       console.error("取得統計資料失敗", err);
@@ -245,8 +247,12 @@ export default function Meeting() {
                   <tr key={rowIdx}>
                     <td className="border px-2 py-1 text-xs bg-gray-50 text-right pr-3">{timeLabel}</td>
                     {dates.map(date => {
-                      const slot = grouped[date][rowIdx];
-                      const count = slotCounts[slot] || 0;
+                      const slot = grouped[date][rowIdx]; // ✅ 這行必須加
+                      if (!slot) return <td key={date}></td>;
+                      const slotData = slotCounts[slot] || { count: 0, users: [] };
+                      const count = slotData.count;
+                      const users = slotData.users;
+
                       const bgColor =
                         maxCount > 0
                           ? count >= maxCount * 0.8
@@ -257,10 +263,12 @@ export default function Meeting() {
                             ? 'bg-green-100'
                             : 'bg-white'
                           : 'bg-white';
+
                       return (
                         <td
                           key={slot}
                           className={`border text-xs py-3 text-center ${bgColor}`}
+                          title={users.length > 0 ? users.join(', ') : ''}
                         >
                           {count > 0 ? count : ''}
                         </td>
@@ -311,3 +319,4 @@ export default function Meeting() {
     </>
   );
 }
+

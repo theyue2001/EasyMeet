@@ -1,6 +1,6 @@
 import Intro from '../../components/Intro';
 import Header from '../../components/Header';
-import CreateMeeting from '../../components/CreateMeetingSSR';
+import CreateMeetingSSR from '../../components/CreateMeetingSSR';
 
 export default function CreateMeetingPage() {
 
@@ -14,7 +14,7 @@ export default function CreateMeetingPage() {
         <div>
           <Intro>
             <Header />
-            <CreateMeeting />
+            <CreateMeetingSSR />
           </Intro>
         </div>
     </>
