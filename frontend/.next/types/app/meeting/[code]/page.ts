@@ -1,4 +1,4 @@
-// File: D:\website\0810 EasyMeet_v2\frontend\app\meeting\[code]\page.jsx
+// File: D:\website\0813 EasyMeet_v3\frontend\app\meeting\[code]\page.jsx
 import * as entry from '../../../../../app/meeting/[code]/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

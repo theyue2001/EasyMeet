@@ -1,9 +1,6 @@
-'use client';
-
-import { useState } from 'react';
 import Intro from '../../components/Intro';
 import Header from '../../components/Header';
-import CreateMeeting from '../../components/CreateMeeting';
+import CreateMeeting from '../../components/CreateMeetingSSR';
 
 export default function CreateMeetingPage() {
 

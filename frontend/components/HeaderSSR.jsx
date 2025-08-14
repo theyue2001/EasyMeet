@@ -3,7 +3,7 @@ import HeaderClient from './HeaderClient';
 
 async function getUserFromServer() {
   try {
-    const cookieStore = await cookies(); // 取得請求的 cookies
+    const cookieStore = cookies(); // 取得請求的 cookies
     const sessionCookie = cookieStore.get('jwt');
     if (!sessionCookie) return null;
 
