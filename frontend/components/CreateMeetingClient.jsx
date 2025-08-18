@@ -9,7 +9,7 @@ export default function CreateMeetingClient() {
   const [endDate, setEndDate] = useState('');
   const [startTime, setStartTime] = useState('08:00');
   const [endTime, setEndTime] = useState('22:00');
-  const [interval, setInterval] = useState(30);
+  const [interval, setInterval] = useState(60);
   const [invitees, setInvitees] = useState(['']);
 
   const handleInviteeChange = (index, value) => {

@@ -1,4 +1,4 @@
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 
@@ -7,11 +7,19 @@ export default function Meeting() {
   const [meetingData, setMeetingData] = useState(null);
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragMode, setDragMode] = useState(null); // 'add' or 'remove'
+  const [dragMode, setDragMode] = useState(null);
   const [slotCounts, setSlotCounts] = useState({});
   const [slotUsers, setSlotUsers] = useState({});
   const [maxCount, setMaxCount] = useState(0);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [clickedSlot, setClickedSlot] = useState(null);
+
+  // step 狀態：slotInfo → selectPlatform → selectHost
+  const [step, setStep] = useState("slotInfo");
+  const [selectedPlatform, setSelectedPlatform] = useState(null);
+  const [selectedHost, setSelectedHost] = useState(null);
+
+  const router = useRouter();
 
   // 載入會議資料
   useEffect(() => {
@@ -21,11 +29,10 @@ export default function Meeting() {
     })
       .then(res => {
         if (res.status === 401) {
-          console.warn("401 未授權，顯示登入彈窗");
           setTimeout(() => setIsLoginOpen(true), 0);
-          throw new Error("未授權");
+          return null;
         }
-        if (!res.ok) throw new Error("載入失敗");
+        if (!res.ok) return null;
         return res.json();
       })
       .then(data => setMeetingData(data))
@@ -43,22 +50,17 @@ export default function Meeting() {
       method: 'GET',
       credentials: 'include',
     })
-      .then(res => {
-        if (!res.ok) throw new Error("統計資料取得失敗");
-        return res.json();
-      })
+      .then(res => res.json())
       .then(data => {
         setSlotCounts(data);
         const counts = Object.values(data).map(v => v.count);
         setMaxCount(Math.max(...counts, 1));
         const usersPerSlot = Object.fromEntries(
-        Object.entries(data).map(([slot, info]) => [slot, info.users])
+          Object.entries(data).map(([slot, info]) => [slot, info.users])
         );
         setSlotUsers(usersPerSlot);
       })
-      .catch(err => {
-        console.error("取得統計資料失敗", err);
-      });
+      .catch(err => console.error("取得統計資料失敗", err));
   };
 
   useEffect(() => {
@@ -91,11 +93,8 @@ export default function Meeting() {
 
   const updateSlot = (slot, mode) => {
     setSelectedSlots(prev => {
-      if (mode === 'add' && !prev.includes(slot)) {
-        return [...prev, slot];
-      } else if (mode === 'remove' && prev.includes(slot)) {
-        return prev.filter(s => s !== slot);
-      }
+      if (mode === 'add' && !prev.includes(slot)) return [...prev, slot];
+      if (mode === 'remove' && prev.includes(slot)) return prev.filter(s => s !== slot);
       return prev;
     });
   };
@@ -104,9 +103,7 @@ export default function Meeting() {
     fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
       method: 'POST',
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ selectedSlots })
     })
       .then(res => {
@@ -116,43 +113,35 @@ export default function Meeting() {
       .then(() => loadStatistics())
       .catch(err => console.error(err));
   };
-
-  if (!meetingData) return (
-    <div className="fixed inset-0 flex items-center justify-center z-50" onClick={() => setIsLoginOpen(false)}>
-      <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
-      <div
-        className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px]
-        border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p>
-        <div className="w-full mb-4 text-center">
-          <button
-            onClick={() => window.location.href = 'http://localhost:8080/oauth2/authorization/google'}
-            className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
-          >
-            <div className="flex flex-col items-center leading-tight">
-              <span className="text-base">使用 Google 登入</span>
-              <span className="text-xs text-gray-200 font-normal">Sign in with Google</span>
-            </div>
-          </button>
-        </div>
-        <div>
-          <button
-            onClick={() => window.location.href = '/login'}
-            className="w-full border border-white text-white font-semibold py-2 px-4 rounded hover:bg-white hover:text-black transition"
-          >
-            <div className="flex flex-col items-center leading-tight">
-              <span className="text-base">使用 Email 登入 / 註冊</span>
-              <span className="text-xs text-gray-300 font-normal">Sign in or register with Email</span>
-            </div>
-          </button>
-        </div>
-      </div>
+  if (!meetingData) return ( <div className="fixed inset-0 flex items-center justify-center z-50" 
+    onClick={() => setIsLoginOpen(false)}> 
+    <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div> 
+    <div className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white" 
+    onClick={(e) => e.stopPropagation()} > 
+      <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p> 
+        <div className="w-full mb-4 text-center"> 
+          <button 
+            onClick={() => window.location.href = 'http://localhost:8080/oauth2/authorization/google'} 
+            className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition" > 
+            <div className="flex flex-col items-center leading-tight"> 
+              <span className="text-base">使用 Google 登入</span> 
+              <span className="text-xs text-gray-200 font-normal">Sign in with Google</span> 
+            </div> 
+          </button> 
+        </div> 
+          <div> 
+            <button onClick={() => window.location.href = '/login'} 
+            className="w-full border border-white text-white font-semibold py-2 px-4 rounded hover:bg-white hover:text-black transition" > 
+            <div className="flex flex-col items-center leading-tight"> 
+              <span className="text-base">使用 Email 登入 / 註冊</span> 
+              <span className="text-xs text-gray-300 font-normal">Sign in or register with Email</span> 
+            </div> 
+          </button> 
+        </div> 
+      </div> 
     </div>
   );
-
-  const grouped = meetingData.timeSlots.reduce((acc, slot) => {
+  const grouped = (meetingData?.timeSlots ?? []).reduce((acc, slot) => {
     const d = dayjs(slot).format('YYYY-MM-DD');
     acc[d] = acc[d] || [];
     acc[d].push(slot);
@@ -160,55 +149,55 @@ export default function Meeting() {
   }, {});
   const dates = Object.keys(grouped).sort();
 
+  if (!meetingData) return <div className="text-center mt-20">載入中...請確認是否登入</div>;
+
   return (
     <>
-      <div className="text-center mt-8 mb-2 text-sm text-gray-600">會議名稱</div>
-      <h1 className="text-2xl font-bold mb-6 text-center">{meetingData.title}</h1>
+      <div className="flex items-center gap-[0.75em] p-4">
+        <img src="/logo.png" alt="logo" className="h-8" />
+        <h1 className="text-2xl font-bold">{meetingData.title}</h1>
+      </div>
 
       <div className="min-h-screen flex items-start justify-center gap-8 p-4">
         {/* 左側：時間選擇 */}
         <div className="overflow-auto border p-6 rounded-lg shadow-lg">
           <p className="font-semibold mb-4 text-center text-gray-600">拖曳滑鼠來「選擇」或「取消」時段</p>
-          <div className="inline-block">
-            <table className="table-fixed border-collapse">
-              <thead>
-                <tr>
-                  <th className="border px-2 py-1 w-24 bg-gray-100">時間</th>
-                  {dates.map(date => (
-                    <th key={date} className="border px-2 py-1 bg-gray-100 text-sm">
-                      {dayjs(date).format('MMM D (ddd)')}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {grouped[dates[0]].map((_, rowIdx) => {
-                  const timeLabel = dayjs(grouped[dates[0]][rowIdx]).format('HH:mm');
-                  return (
-                    <tr key={rowIdx}>
-                      <td className="border px-2 py-1 text-xs bg-gray-50 text-right pr-3">{timeLabel}</td>
-                      {dates.map(date => {
-                        const slot = grouped[date][rowIdx];
-                        const isSelected = selectedSlots.includes(slot);
-                        return (
-                          <td
-                            key={slot}
-                            onMouseDown={() => handleMouseDown(slot)}
-                            onMouseEnter={() => handleMouseEnter(slot)}
-                            title={slotUsers[slot]?.length > 0 ? slotUsers[slot].join(', ') : ''}
-                            className={`border cursor-pointer select-none text-xs py-3 transition duration-100 ${
-                              isSelected ? 'bg-green-500 text-white' : 'bg-white hover:bg-green-100'
-                            }`}
-                          />
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
+          <table className="table-fixed border-collapse">
+            <thead>
+              <tr>
+                <th className="border px-2 py-1 w-24 bg-gray-100">時間</th>
+                {dates.map(date => (
+                  <th key={date} className="border px-2 py-1 bg-gray-100 text-sm">
+                    {dayjs(date).format('MMM D (ddd)')}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {grouped[dates[0]].map((_, rowIdx) => {
+                const timeLabel = dayjs(grouped[dates[0]][rowIdx]).format('HH:mm');
+                return (
+                  <tr key={rowIdx}>
+                    <td className="border px-2 py-1 text-xs bg-gray-50 text-right pr-3">{timeLabel}</td>
+                    {dates.map(date => {
+                      const slot = grouped[date][rowIdx];
+                      const isSelected = selectedSlots.includes(slot);
+                      return (
+                        <td
+                          key={slot}
+                          onMouseDown={() => handleMouseDown(slot)}
+                          onMouseEnter={() => handleMouseEnter(slot)}
+                          className={`border cursor-pointer select-none text-xs py-3 transition duration-100 ${
+                            isSelected ? 'bg-green-500 text-white' : 'bg-white hover:bg-green-100'
+                          }`}
+                        />
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
           <div className="text-center mt-4">
             <button
               onClick={handleSubmit}
@@ -227,7 +216,9 @@ export default function Meeting() {
               <tr>
                 <th className="border px-2 py-1 w-24 bg-gray-100">時間</th>
                 {dates.map(date => (
-                  <th key={date} className="border px-2 py-1 bg-gray-100 text-sm">{dayjs(date).format('MMM D (ddd)')}</th>
+                  <th key={date} className="border px-2 py-1 bg-gray-100 text-sm">
+                    {dayjs(date).format('MMM D (ddd)')}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -239,10 +230,8 @@ export default function Meeting() {
                     <td className="border px-2 py-1 text-right pr-3 bg-gray-50">{timeLabel}</td>
                     {dates.map(date => {
                       const slot = grouped[date][rowIdx];
-                      const users = slotUsers[slot] || []; // 取得使用者名稱陣列
-                      const count = users.length; // 選擇該時段的人數
-                      const intensity = count / maxCount;
-                      // const bgClass = `bg-green-500/` + Math.floor(intensity * 100);
+                      const users = slotUsers[slot] || [];
+                      const count = users.length;
                       const bgColor =
                         maxCount > 0
                           ? count >= maxCount * 0.8
@@ -257,10 +246,12 @@ export default function Meeting() {
                       return (
                         <td
                           key={slot}
-                          className={`border px-2 py-1 text-center transition duration-100 ${count > 0 ? bgColor : 'bg-white'}`}
-                          title={users.join(', ')}
+                          className={`border px-2 py-1 text-center cursor-pointer transition duration-100 ${bgColor}`}
+                          onClick={() =>
+                            count > 0 && (setClickedSlot({ slot, users, count, displayTime: `${dayjs(date).format('MMM D (ddd)')} ${timeLabel}` }), setStep("slotInfo"))
+                          }
                         >
-                          {count > 0 ? `${users.join(', ')} ${count}` : ''}
+                          {count > 0 ? count : ''}
                         </td>
                       );
                     })}
@@ -271,6 +262,104 @@ export default function Meeting() {
           </table>
         </div>
       </div>
+
+      {/* 彈窗 */}
+      {clickedSlot && (
+        <div className="fixed inset-0 flex items-center justify-center z-50" onClick={() => setClickedSlot(null)}>
+          <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
+          <div
+            className="relative z-50 w-[360px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] 
+              border border-white/40 shadow-lg ring-1 ring-white/10 text-blue-600 items-center text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* step 1️⃣ 時段資訊 */}
+            {step === "slotInfo" && (
+              <>
+                <h2 className="text-lg font-semibold mb-4">時段資訊</h2>
+                <p className="text-gray-700 mb-2"><strong>時間：</strong>{clickedSlot.displayTime}</p>
+                <p className="text-gray-700 mb-4"><strong>總人數：</strong>{clickedSlot.count}</p>
+                <div className="mb-4">
+                  <strong>參加者名單：</strong>
+                  <ul className="list-none text-gray-600 text-center">
+                    {clickedSlot.users.map((u, i) => <li key={i}>{u}</li>)}
+                  </ul>
+                </div>
+                <div className="flex space-x-3 justify-center">
+                  <button onClick={() => setClickedSlot(null)} className="px-4 py-2 bg-gray-400 text-white rounded">關閉</button>
+                  <button onClick={() => setStep("selectPlatform")} className="px-4 py-2 bg-blue-600 text-white rounded">通知參加者</button>
+                </div>
+              </>
+            )}
+
+            {/* step 2️⃣ 選擇平台 */}
+            {step === "selectPlatform" && (
+              <>
+                <h2 className="text-lg font-semibold mb-4 text-center">選擇會議平台</h2>
+                <div className="flex flex-col gap-3">
+                  {[
+                    { name: "Google Meet", img: "https://www.gstatic.com/images/branding/product/1x/meet_2020q4_48dp.png" },
+                    { name: "Zoom", img: "/images/zoom.webp" },
+                    { name: "Microsoft Teams", img: "/images/teams.png" }
+                  ].map((p) => (
+                    <button
+                      key={p.name}
+                      onClick={() => { setSelectedPlatform(p.name); setStep("selectHost"); }}
+                      className="w-full px-4 py-2 bg-white rounded hover:bg-blue-600 hover:text-white flex items-center"
+                    >
+                      <img src={p.img} alt={p.name} className="w-6 h-6 mr-3" />
+                      <span>{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className='absolute top-1.5 left-8 text-2xl'>
+                  <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                </div>
+              </>
+            )}
+
+            {/* step 3️⃣ 選擇主持人 */}
+            {step === "selectHost" && (
+              <>
+                <h2 className="text-lg font-semibold mb-4">選擇主持人</h2>
+                <p className="text-sm text-gray-500 mb-2">平台：{selectedPlatform}</p>
+                <div className="flex flex-col gap-2">
+                  {clickedSlot.users.map((u, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setSelectedHost(u)}
+                      className={`w-full px-4 py-2 rounded border text-left transition ${selectedHost === u ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-100"}`}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex justify-center mt-4">
+                  <div className='absolute top-1.5 left-8 text-2xl'>
+                  <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                  </div>
+                  <button
+                    onClick={() => {
+                      console.log("提交：", { platform: selectedPlatform, host: selectedHost });
+                      fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ platform: selectedPlatform, host: selectedHost, slot: clickedSlot.slot })
+                      }).then(() => {
+                        alert("通知已發送！");
+                        setClickedSlot(null);
+                      });
+                    }}
+                    disabled={!selectedHost}
+                    className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
+                  >
+                    確認並通知
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -3,7 +3,7 @@ import HeaderClient from './HeaderClient';
 
 async function getUserFromServer() {
   try {
-    const cookieStore = cookies(); // 取得請求的 cookies
+    const cookieStore = await cookies(); // 取得請求的 cookies
     const sessionCookie = cookieStore.get('jwt');
     if (!sessionCookie) return null;
 
@@ -15,7 +15,7 @@ async function getUserFromServer() {
     if (!res.ok) return null;
     return res.json();
   } catch (err) {
-    console.error('SSR 用戶獲取失敗:', err);
+    console.log('SSR 用戶獲取失敗:', err);
     return null;
   }
 }

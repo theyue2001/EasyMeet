@@ -9,7 +9,7 @@ const API_BASE = process.env.API_URL || "http://localhost:8080";
 
 async function getInitialData() {
   try {
-    const cookieStore = cookies(); // 不要 await
+    const cookieStore = await cookies();
     const jwt = cookieStore.get("jwt")?.value;
 
     // 未登入：回傳空資料，頁面不會報錯

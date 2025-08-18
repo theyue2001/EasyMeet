@@ -1,5 +1,5 @@
 import HeaderSSR from '../components/HeaderSSR';
-import HeroSpline from '../components/HeroSpline';
+import HeroSplineSSR from '../components/HeroSplineSSR';
 
 
 export const metadata = {
@@ -16,7 +16,7 @@ export default function HomePage() {
         style={{ backgroundImage: 'url(/images/bg.png)' }}
       />
         <HeaderSSR />
-        <HeroSpline />
+        <HeroSplineSSR />
     </>
   );
 }
