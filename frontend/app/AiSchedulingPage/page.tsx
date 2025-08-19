@@ -1,20 +1,18 @@
-'use client'
 import React, { useState, useEffect } from 'react'
 import Intro from '../../components/Intro'
-import Header from '../../components/Header'
 import AiSpline from '../../components/AiSpline'
+import HeaderSSR from '../../components/HeaderSSR'
+
+export const metadata = {
+  title: 'EasyMeet AI協助排程',
+  description: 'AI協助排程，讓建立會議更輕鬆',
+  openGraph: {
+    title: 'EasyMeet AI協助排程',
+    description: 'AI協助排程，讓建立會議更輕鬆',
+  },
+};
 
 export default function AiSchedulingPage() {
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const token = params.get('jwt')
-
-    // if (token) {
-    //   localStorage.setItem('jwt', token)
-    //   window.history.replaceState({}, document.title, '/')
-    // }
-  }, [])
-
   return (
     <>
       <div
@@ -22,7 +20,7 @@ export default function AiSchedulingPage() {
         style={{ backgroundImage: 'url(/images/bg.png)' }}
       />
         <Intro>
-          <Header />
+          <HeaderSSR />
           <AiSpline />
         </Intro>
     </>

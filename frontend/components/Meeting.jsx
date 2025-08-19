@@ -17,7 +17,7 @@ export default function Meeting() {
   // step 狀態：slotInfo → selectPlatform → selectHost
   const [step, setStep] = useState("slotInfo");
   const [selectedPlatform, setSelectedPlatform] = useState(null);
-  const [selectedHost, setSelectedHost] = useState(null);
+  const [selectedHosts, setSelectedHosts] = useState([]);
 
   const router = useRouter();
 
@@ -285,8 +285,8 @@ export default function Meeting() {
                   </ul>
                 </div>
                 <div className="flex space-x-3 justify-center">
-                  <button onClick={() => setClickedSlot(null)} className="px-4 py-2 bg-gray-400 text-white rounded">關閉</button>
-                  <button onClick={() => setStep("selectPlatform")} className="px-4 py-2 bg-blue-600 text-white rounded">通知參加者</button>
+                  <button onClick={() => setClickedSlot(null)} className="px-4 py-2 bg-gray-400 text-white rounded hover:bg-blue-600">關閉</button>
+                  <button onClick={() => setStep("selectPlatform")} className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">通知參加者</button>
                 </div>
               </>
             )}
@@ -326,8 +326,17 @@ export default function Meeting() {
                   {clickedSlot.users.map((u, i) => (
                     <button
                       key={i}
-                      onClick={() => setSelectedHost(u)}
-                      className={`w-full px-4 py-2 rounded border text-left transition ${selectedHost === u ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-100"}`}
+                       onClick={() => {
+                        if (selectedHosts.includes(u)) {
+                          // 已選 → 移除
+                          setSelectedHosts(selectedHosts.filter(h => h !== u));
+                        } else {
+                          // 未選 → 加入
+                          setSelectedHosts([...selectedHosts, u]);
+                        }
+                      }}
+                      className={`w-full px-4 py-2 rounded border text-left transition 
+                      ${selectedHosts.includes(u) ? "bg-blue-600 text-white" : "bg-white hover:bg-gray-100"}`}
                     >
                       {u}
                     </button>
@@ -335,21 +344,25 @@ export default function Meeting() {
                 </div>
                 <div className="flex justify-center mt-4">
                   <div className='absolute top-1.5 left-8 text-2xl'>
-                  <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                  <button onClick={() => setStep("selectPlatform")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                   </div>
                   <button
                     onClick={() => {
-                      console.log("提交：", { platform: selectedPlatform, host: selectedHost });
+                      console.log("提交：", { platform: selectedPlatform, hosts: selectedHosts });
                       fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ platform: selectedPlatform, host: selectedHost, slot: clickedSlot.slot })
+                        body: JSON.stringify({
+                          platform: selectedPlatform,
+                          hosts: selectedHosts,   // ✅ 改成陣列
+                          slot: clickedSlot.slot
+                        })
                       }).then(() => {
                         alert("通知已發送！");
                         setClickedSlot(null);
                       });
                     }}
-                    disabled={!selectedHost}
+                    disabled={selectedHosts.length === 0}
                     className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
                   >
                     確認並通知

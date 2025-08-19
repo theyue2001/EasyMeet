@@ -1,9 +1,17 @@
 import Intro from '../../components/Intro';
-import Header from '../../components/Header';
 import GoogleCalendarSSR from '../../components/GoogleCalendarSSR';
+import HeaderSSR from '../../components/HeaderSSR';
+
+export const metadata = {
+  title: 'EasyMeet 我的會議',
+  description: '我的會議，GOOGLE CALENDAR。',
+  openGraph: {
+    title: 'EasyMeet 我的會議',
+    description: '我的會議，GOOGLE CALENDAR。',
+  },
+};
 
 function MyMeetingTime() {
-  
   return (
     <>
      <div
@@ -12,7 +20,7 @@ function MyMeetingTime() {
       />
         <div>
           <Intro>
-            <Header />
+            <HeaderSSR />
             <GoogleCalendarSSR />
           </Intro>
         </div>
