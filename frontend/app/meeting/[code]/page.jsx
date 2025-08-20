@@ -1,22 +1,19 @@
-'use client'
+//'use client'
 import Intro from '../../../components/Intro';
-import Header from '../../../components/Header';
-import Meeting from '../../../components/Meeting';
-import { useRouter } from 'next/navigation';
+import MeetingSSR from '../../../components/MeetingSSR';
+import HeaderSSR from '../../../components/HeaderSSR';
 
-function MeetingPage({ code }) {
-  const router = useRouter();
-
+function MeetingPage({ params }) {
   return (
       <>
      <div
       className="fixed inset-0 -z-10 bg-cover bg-center"
       style={{ backgroundImage: 'url(/images/bg.png)' }}
       />
-        {/* <Intro> */}
-          <Header />
-          <Meeting code={code} />
-        {/* </Intro> */}
+        <Intro>
+          <HeaderSSR />
+          <MeetingSSR params={params} />
+        </Intro>
       </>
   );
 }

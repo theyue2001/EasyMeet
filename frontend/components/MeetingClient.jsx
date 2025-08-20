@@ -1,10 +1,10 @@
+'use client'
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 
-export default function Meeting() {
-  const { code } = useParams();
-  const [meetingData, setMeetingData] = useState(null);
+export default function Meeting({ code, initialMeetingData }) {
+  const [meetingData, setMeetingData] = useState(initialMeetingData);
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [dragMode, setDragMode] = useState(null);
@@ -14,35 +14,12 @@ export default function Meeting() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [clickedSlot, setClickedSlot] = useState(null);
 
-  // step 狀態：slotInfo → selectPlatform → selectHost
   const [step, setStep] = useState("slotInfo");
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [selectedHosts, setSelectedHosts] = useState([]);
 
   const router = useRouter();
 
-  // 載入會議資料
-  useEffect(() => {
-    fetch(`http://localhost:8080/api/meetings/${code}`, {
-      method: 'GET',
-      credentials: 'include',
-    })
-      .then(res => {
-        if (res.status === 401) {
-          setTimeout(() => setIsLoginOpen(true), 0);
-          return null;
-        }
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then(data => setMeetingData(data))
-      .catch(err => {
-        console.error("取得會議資料失敗：", err);
-        if (err.message !== "未授權") {
-          alert("找不到該會議，請確認連結是否正確");
-        }
-      });
-  }, [code]);
 
   // 載入統計資料
   const loadStatistics = () => {
@@ -113,7 +90,9 @@ export default function Meeting() {
       .then(() => loadStatistics())
       .catch(err => console.error(err));
   };
-  if (!meetingData) return ( <div className="fixed inset-0 flex items-center justify-center z-50" 
+
+  if (!meetingData) return ( 
+  <div className="fixed inset-0 flex items-center justify-center z-50" 
     onClick={() => setIsLoginOpen(false)}> 
     <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div> 
     <div className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white" 
@@ -147,15 +126,13 @@ export default function Meeting() {
     acc[d].push(slot);
     return acc;
   }, {});
+
   const dates = Object.keys(grouped).sort();
-
-  if (!meetingData) return <div className="text-center mt-20">載入中...請確認是否登入</div>;
-
   return (
     <>
-      <div className="flex items-center gap-[0.75em] p-4">
-        <img src="/logo.png" alt="logo" className="h-8" />
-        <h1 className="text-2xl font-bold">{meetingData.title}</h1>
+      <div className="flex flex-col justify-center pt-4">
+        <p className="flex justify-center text-sm font-semibold text-gray-500">會議名稱</p>
+        <h1 className="flex justify-center items-center text-3xl font-bold">{meetingData.title}</h1>
       </div>
 
       <div className="min-h-screen flex items-start justify-center gap-8 p-4">
@@ -311,8 +288,8 @@ export default function Meeting() {
                     </button>
                   ))}
                 </div>
-                <div className='absolute top-1.5 left-8 text-2xl'>
-                  <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                <div className='absolute top-1 left-8 text-2xl'>
+                <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                 </div>
               </>
             )}
