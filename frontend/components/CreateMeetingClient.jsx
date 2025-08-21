@@ -47,7 +47,6 @@ export default function CreateMeetingClient() {
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-        //   'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           title,

@@ -20,7 +20,6 @@ export default function Meeting({ code, initialMeetingData }) {
 
   const router = useRouter();
 
-
   // 載入統計資料
   const loadStatistics = () => {
     fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
@@ -40,10 +39,32 @@ export default function Meeting({ code, initialMeetingData }) {
       .catch(err => console.error("取得統計資料失敗", err));
   };
 
+  // 獲取時間間格資訊
+  useEffect(() => {
+    fetch(`http://localhost:8080/api/meetings/${code}`, {
+      method: 'GET',
+      credentials: 'include',
+    })
+    .then(res => res.json())
+    .then(data => {
+      setMeetingData(data);
+      console.log("間格：", data.interval);
+    })
+    .catch(err => console.error(err));
+  }, [code]);
+
   useEffect(() => {
     if (meetingData) loadStatistics();
   }, [meetingData]);
 
+  const updateSlot = (slot, mode) => {
+    setSelectedSlots(prev => {
+      if (mode === 'add' && !prev.includes(slot)) return [...prev, slot];
+      if (mode === 'remove' && prev.includes(slot)) return prev.filter(s => s !== slot);
+      return prev;
+    });
+  };
+  
   const handleMouseDown = (slot) => {
     const isSelected = selectedSlots.includes(slot);
     const mode = isSelected ? 'remove' : 'add';
@@ -67,14 +88,6 @@ export default function Meeting({ code, initialMeetingData }) {
     window.addEventListener('mouseup', handleMouseUp);
     return () => window.removeEventListener('mouseup', handleMouseUp);
   }, []);
-
-  const updateSlot = (slot, mode) => {
-    setSelectedSlots(prev => {
-      if (mode === 'add' && !prev.includes(slot)) return [...prev, slot];
-      if (mode === 'remove' && prev.includes(slot)) return prev.filter(s => s !== slot);
-      return prev;
-    });
-  };
 
   const handleSubmit = () => {
     fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
@@ -128,6 +141,7 @@ export default function Meeting({ code, initialMeetingData }) {
   }, {});
 
   const dates = Object.keys(grouped).sort();
+
   return (
     <>
       <div className="flex flex-col justify-center pt-4">
@@ -288,6 +302,7 @@ export default function Meeting({ code, initialMeetingData }) {
                     </button>
                   ))}
                 </div>
+                {/* 返回鍵 */}
                 <div className='absolute top-1 left-8 text-2xl'>
                 <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                 </div>
@@ -324,20 +339,55 @@ export default function Meeting({ code, initialMeetingData }) {
                   <button onClick={() => setStep("selectPlatform")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                   </div>
                   <button
-                    onClick={() => {
-                      console.log("提交：", { platform: selectedPlatform, hosts: selectedHosts });
-                      fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          platform: selectedPlatform,
-                          hosts: selectedHosts,   // ✅ 改成陣列
-                          slot: clickedSlot.slot
-                        })
-                      }).then(() => {
+                    onClick={async () => {
+                      try {
+                        let meetLink = null;
+
+                        if (selectedPlatform === "Google Meet") {
+                          // 呼叫後端建立 Google Calendar 事件
+                          const calendarRes = await fetch("http://localhost:8080/api/calendar/events", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              title: meetingData.title,
+                              start: dayjs(clickedSlot.slot).toISOString(),
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              emails: clickedSlot.users
+                            })
+                          });
+
+                          if (!calendarRes.ok) {
+                            throw new Error("建立 Google 事件失敗");
+                          }
+
+                          const calendarData = await calendarRes.json();
+                          meetLink = calendarData.meetLink; // 後端回傳的 hangoutLink
+                        }
+
+                        // 再呼叫通知 API
+                        await fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
+                          method: "POST",
+                          credentials: "include",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            host: selectedHosts.join(", "),
+                            emails: clickedSlot.users,
+                            meetingCode: code,
+                            meetingTitle: meetingData.title,
+                            platform: selectedPlatform,
+                            startTime: clickedSlot.displayTime,
+                            endTime: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").format("HH:mm"),
+                            meetLink: meetLink
+                          })
+                        });
+
                         alert("通知已發送！");
                         setClickedSlot(null);
-                      });
+                      } catch (e) {
+                        console.error(e);
+                        alert("發送失敗：" + e.message);
+                      }
                     }}
                     disabled={selectedHosts.length === 0}
                     className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
