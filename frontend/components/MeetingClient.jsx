@@ -365,6 +365,28 @@ export default function Meeting({ code, initialMeetingData }) {
                           meetLink = calendarData.meetLink; // 後端回傳的 hangoutLink
                         }
 
+                         if (selectedPlatform === "Zoom") {
+                          // 呼叫後端建立 Zoom 會議
+                          const zoomRes = await fetch("http://localhost:8080/api/zoom/meetings", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              title: meetingData.title,
+                              start: dayjs(clickedSlot.slot).toISOString(),
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              emails: clickedSlot.users
+                            })
+                          });
+
+                          if (!zoomRes.ok) {
+                            throw new Error("建立 Zoom 會議失敗");
+                          }
+
+                          const zoomData = await zoomRes.json();
+                          meetLink = zoomData.join_url; // 後端回傳的 Zoom join_url
+                        }
+
                         // 再呼叫通知 API
                         await fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
                           method: "POST",
