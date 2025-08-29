@@ -19,10 +19,11 @@ import { CSS } from "@dnd-kit/utilities";
 
 dayjs.locale("zh-tw");
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+// const API_BASE =
+//   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
-const SortableMeeting = ({ meeting, listeners, onOpenDeleteModal }) => {
+const SortableMeeting = ({ meeting, onOpenDeleteModal }) => {
   const {
     attributes,
     setNodeRef,

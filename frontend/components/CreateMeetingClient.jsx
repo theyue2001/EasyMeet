@@ -39,7 +39,7 @@ export default function CreateMeetingClient() {
     }
 
     try {
-      const token = localStorage.getItem("jwt");
+      // const token = localStorage.getItem("jwt");
       const email = localStorage.getItem("email");
 
       const res = await fetch('http://localhost:8080/api/meetings', {

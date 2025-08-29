@@ -1,14 +1,5 @@
 import { GoogleOAuthProvider } from '@react-oauth/google'
-import Intro from '../components/Intro';
 import './globals.css'
-
-export const metadata = {
-  title: 'EasyMeet',
-  description: 'Scheduling platform',
-  icons: {
-  icon: '/images/logo.png',
-  }
-}
 
 export default function RootLayout({ children }) {
   return (

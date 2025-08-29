@@ -205,10 +205,17 @@ export default function Header({ initialUser }) {
             </p>
             <div className="w-full mb-4 text-center">
               <button
-                onClick={() =>
-                  (window.location.href =
-                    'http://localhost:8080/oauth2/authorization/google')
-                }
+                onClick={() =>{
+                    const currentUrl = window.location.href;
+
+                    // 設定一個 cookie，存放登入前頁面
+                    document.cookie =
+                      "redirect_uri=" + encodeURIComponent(currentUrl) + "; path=/";
+
+                    // 直接呼叫 Spring Boot 的 Google 登入入口
+                    window.location.href =
+                      "http://localhost:8080/oauth2/authorization/google";
+                }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >
                 <div className="flex flex-col items-center leading-tight">

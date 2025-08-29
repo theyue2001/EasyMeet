@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function loginClient({ defaultEmail }) {
+export default function LoginClient({ defaultEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [error, setError] = useState('');
   const router = useRouter();
@@ -21,6 +21,7 @@ export default function loginClient({ defaultEmail }) {
       });
       router.push('/VerifyCode?email=' + email);
     } catch (err) {
+      console.error(err);
       setError('發送驗證碼失敗，請確認 Email');
     }
   };

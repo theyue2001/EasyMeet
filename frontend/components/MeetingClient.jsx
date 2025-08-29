@@ -1,5 +1,5 @@
 'use client'
-import { useParams, useRouter } from 'next/navigation';
+// import { _useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 
@@ -18,14 +18,14 @@ export default function Meeting({ code, initialMeetingData }) {
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [selectedHosts, setSelectedHosts] = useState([]);
 
-  const router = useRouter();
+  //const router = useRouter();
 
   // 載入統計資料
   const loadStatistics = () => {
     fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
       method: 'GET',
       credentials: 'include',
-    })
+    }, [loadStatistics])
       .then(res => res.json())
       .then(data => {
         setSlotCounts(data);
@@ -375,7 +375,8 @@ export default function Meeting({ code, initialMeetingData }) {
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
                               end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
-                              emails: clickedSlot.users
+                              emails: clickedSlot.users,
+                              invitedEmails: clickedSlot.users
                             })
                           });
 
@@ -387,6 +388,27 @@ export default function Meeting({ code, initialMeetingData }) {
                           meetLink = zoomData.join_url; // 後端回傳的 Zoom join_url
                         }
 
+                        if (selectedPlatform === "Microsoft Teams") {
+                          const teamsRes = await fetch("http://localhost:8080/api/teams/meetings", {
+                            method: "POST",
+                            credentials: "include",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              title: meetingData.title,
+                              start: dayjs(clickedSlot.slot).toISOString(),
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              emails: clickedSlot.users,
+                              //accessToken: msAccessToken  // Microsoft 登入後拿到的 OAuth token
+                            })
+                          });
+
+                          if (!teamsRes.ok) {
+                            throw new Error("建立 Teams 會議失敗");
+                          }
+
+                          const teamsData = await teamsRes.json();
+                          meetLink = teamsData.joinUrl;
+                        }
                         // 再呼叫通知 API
                         await fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
                           method: "POST",
