@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiUrl } from "@/utils/config";
 
 export default function Header({ initialUser }) {
   const [user, setUser] = useState(initialUser);
@@ -33,6 +34,7 @@ export default function Header({ initialUser }) {
         method: 'POST',
         credentials: 'include',
       });
+      // await api.post("/api/auth/logout");
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {
@@ -213,8 +215,9 @@ export default function Header({ initialUser }) {
                       "redirect_uri=" + encodeURIComponent(currentUrl) + "; path=/";
 
                     // 直接呼叫 Spring Boot 的 Google 登入入口
-                    window.location.href =
-                      "http://localhost:8080/oauth2/authorization/google";
+                    // window.location.href =
+                    //   "http://localhost:8080/oauth2/authorization/google";
+                    window.location.href = apiUrl("/oauth2/authorization/google");
                 }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >

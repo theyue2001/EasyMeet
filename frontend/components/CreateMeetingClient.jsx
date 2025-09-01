@@ -59,6 +59,16 @@ export default function CreateMeetingClient() {
           invitedEmails: invitees.filter(e => e.trim() !== ''),
         }),
       });
+    //   const res = await api.post("/api/meetings", {
+    //   title,
+    //   startDate,
+    //   endDate,
+    //   startTime,
+    //   endTime,
+    //   interval,
+    //   creatorEmail: email,
+    //   invitedEmails: invitees.filter(e => e.trim() !== ""),
+    // });
 
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
@@ -76,6 +86,11 @@ export default function CreateMeetingClient() {
           emails: invitees.filter(email => email.trim() !== ''),
         }),
       });
+    //   await api.post("/api/meetings/invite", {
+    //   meetingCode: data.code,
+    //   meetingTitle: title,
+    //   emails: invitees.filter(e => e.trim() !== ""),
+    // });
 
       router.replace(`/meeting/${data.code}`);
     } catch (error) {

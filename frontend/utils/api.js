@@ -1,0 +1,70 @@
+import { apiUrl } from "@/utils/config";
+
+// 物件轉 query string（GET 用）
+function toQuery(params = {}) {
+  const usp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null) return;
+    if (Array.isArray(v)) v.forEach(i => usp.append(k, i));
+    else usp.set(k, String(v));
+  });
+  const s = usp.toString();
+  return s ? `?${s}` : "";
+}
+
+async function request(path, { params, headers, body, ...rest } = {}) {
+  const url = apiUrl(path) + toQuery(params);
+
+  const res = await fetch(url, {
+    credentials: "include", // 需要帶 cookie/session 就留著
+    headers: {
+      // GET 不一定需要 Content-Type，放在這裡也不會出錯
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    ...rest,
+  });
+
+  // 非 2xx/3xx 視為錯誤
+  if (!res.ok) {
+    let msg = "";
+    try {
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        const j = await res.json();
+        msg = j.message || j.error || JSON.stringify(j);
+      } else {
+        msg = await res.text();
+      }
+    } catch {
+      msg = `${res.status} ${res.statusText}`;
+    }
+    throw new Error(msg || "API request failed");
+  }
+
+  // 沒內容
+  if (res.status === 204) return null;
+
+  // 回傳 JSON 或純文字
+  const ct = res.headers.get("content-type") || "";
+  if (ct.includes("application/json")) return res.json();
+  return res.text();
+}
+
+export const api = {
+  get: (path, options = {}) =>
+    request(path, { method: "GET", ...options }),
+
+  post: (path, body, options = {}) =>
+    request(path, { method: "POST", body, ...options }),
+
+  put: (path, body, options = {}) =>
+    request(path, { method: "PUT", body, ...options }),
+
+  patch: (path, body, options = {}) =>
+    request(path, { method: "PATCH", body, ...options }),
+
+  delete: (path, options = {}) =>
+    request(path, { method: "DELETE", ...options }),
+};
