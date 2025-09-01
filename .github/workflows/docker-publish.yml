@@ -3,7 +3,7 @@ name: Build and Push Docker Images
 on:
   push:
     branches:
-      - main   # 你要部署的分支
+      - main
 
 jobs:
   build-and-push:
@@ -11,29 +11,37 @@ jobs:
 
     permissions:
       contents: read
-      packages: write
+      packages: write   # 允許寫入 GHCR（很重要）
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # 🔧 把 owner 轉成全小寫，之後 tags 用它
+      - name: Set lowercase owner
+        run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}   # 建議用 repo 擁有者
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Frontend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/easymeet-frontend:latest
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/easymeet-frontend:latest
+            ghcr.io/${{ env.OWNER_LC }}/easymeet-frontend:${{ github.sha }}
 
       - name: Build and push Backend image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/easymeet-backend:latest
+          tags: |
+            ghcr.io/${{ env.OWNER_LC }}/easymeet-backend:latest
+            ghcr.io/${{ env.OWNER_LC }}/easymeet-backend:${{ github.sha }}
