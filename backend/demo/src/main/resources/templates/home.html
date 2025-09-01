@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>登入成功</title>
+</head>
+<body>
+<h1>歡迎，<span th:text="${name}">使用者</span>！</h1>
+<p>Email: <span th:text="${email}"></span></p>
+<img th:src="${picture}" alt="使用者大頭貼" width="150">
+</body>
+</html>
