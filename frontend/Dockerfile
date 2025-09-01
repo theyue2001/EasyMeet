@@ -24,5 +24,6 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/node_modules ./node_modules
 COPY postcss.config.js tailwind.config.js ./
 
-EXPOSE 3000
-CMD ["npx", "next", "start"]
+# EXPOSE $PORT
+CMD ["npm", "run", "start"]
+
