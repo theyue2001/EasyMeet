@@ -3,20 +3,22 @@ name: Build and Push Docker Images
 on:
   push:
     branches:
-      - main
+      - main   # 你要部署的分支
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
 
+    # 必須給 GITHUB_TOKEN 寫入套件的權限
     permissions:
       contents: read
-      packages: write   # 允許寫入 GHCR（很重要）
+      packages: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 🔧 把 owner 轉成全小寫，之後 tags 用它
+      # 將 repo owner 轉成全小寫，避免 GHCR 拒絕
       - name: Set lowercase owner
         run: echo "OWNER_LC=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
 
@@ -24,7 +26,7 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.repository_owner }}   # 建議用 repo 擁有者
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Frontend image
