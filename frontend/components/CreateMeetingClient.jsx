@@ -1,7 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-// import { API_BASE } from "../utils/api";
+import { API_BASE } from "../utils/api";
 
 export default function CreateMeetingClient() {
   const router = useRouter();
@@ -43,7 +43,8 @@ export default function CreateMeetingClient() {
       // const token = localStorage.getItem("jwt");
       const email = localStorage.getItem("email");
 
-      const res = await fetch('http://localhost:8080/api/meetings', {
+      // const res = await fetch('http://localhost:8080/api/meetings', {
+      const res = await fetch(`${API_BASE}/api/meetings`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -60,21 +61,10 @@ export default function CreateMeetingClient() {
           invitedEmails: invitees.filter(e => e.trim() !== ''),
         }),
       });
-    //   const res = await api.post("/api/meetings", {
-    //   title,
-    //   startDate,
-    //   endDate,
-    //   startTime,
-    //   endTime,
-    //   interval,
-    //   creatorEmail: email,
-    //   invitedEmails: invitees.filter(e => e.trim() !== ""),
-    // });
-
       if (!res.ok) throw new Error(await res.text());
       const data = await res.json();
 
-      await fetch('http://localhost:8080/api/meetings/invite', {
+      await fetch(`${API_BASE}/api/meetings/invite`, {
         method: 'POST',
         credentials: 'include',
         headers: {

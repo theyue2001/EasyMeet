@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiUrl } from "../utils/config";
+import { API_BASE, googleAuthUrl } from "../utils/api";
 
 export default function Header({ initialUser }) {
   const [user, setUser] = useState(initialUser);
@@ -30,7 +31,8 @@ export default function Header({ initialUser }) {
   // 登出
   const handleLogout = async () => {
     try {
-      await fetch('http://localhost:8080/api/auth/logout', {
+      // await fetch('http://localhost:8080/api/auth/logout', {
+      await fetch(`${API_BASE}/api/auth/logout`, {
         method: 'POST',
         credentials: 'include',
       });
@@ -107,8 +109,12 @@ export default function Header({ initialUser }) {
                     <div className="flex flex-col space-y-2">
                       <button
                         onClick={() =>
-                          (window.location.href =
-                            'http://localhost:8080/oauth2/authorization/google?prompt=select_account&include_granted_scopes=false')
+                          // (window.location.href =
+                          //   'http://localhost:8080/oauth2/authorization/google?prompt=select_account&include_granted_scopes=false')
+                          (window.location.href = googleAuthUrl(window.location.href, {
+                            prompt: 'select_account',
+                            include_granted_scopes: 'false'
+                          }))
                         }
                         className="text-white bg-blue-600 w-full border rounded-lg py-2 hover:bg-blue-400 transition"
                       >
@@ -207,17 +213,18 @@ export default function Header({ initialUser }) {
             </p>
             <div className="w-full mb-4 text-center">
               <button
-                onClick={() =>{
+                onClick={() => {
                     const currentUrl = window.location.href;
 
                     // 設定一個 cookie，存放登入前頁面
-                    document.cookie =
-                      "redirect_uri=" + encodeURIComponent(currentUrl) + "; path=/";
+                    // document.cookie =
+                    //   "redirect_uri=" + encodeURIComponent(currentUrl) + "; path=/";
 
                     // 直接呼叫 Spring Boot 的 Google 登入入口
                     // window.location.href =
                     //   "http://localhost:8080/oauth2/authorization/google";
-                    window.location.href = apiUrl("/oauth2/authorization/google");
+                    // window.location.href = apiUrl("/oauth2/authorization/google");
+                    window.location.href = googleAuthUrl(currentUrl);
                 }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >

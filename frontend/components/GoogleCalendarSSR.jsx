@@ -1,12 +1,13 @@
 // app/calendar/page.jsx
 import { cookies } from "next/headers";
 import GoogleCalendarClient from "./GoogleCalendarClient";
+import { API_BASE } from "../utils/api";
 
 // 讓此頁每次請求都重新取資料（避免快取）
 export const dynamic = "force-dynamic";
 
 // const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+// const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
 
 async function getInitialData() {

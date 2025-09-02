@@ -68,3 +68,14 @@ export const api = {
   delete: (path, options = {}) =>
     request(path, { method: "DELETE", ...options }),
 };
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+
+export const googleAuthUrl = (redirectUri, params = {}) => {
+  const url = new URL(`${API_BASE}/oauth2/authorization/google`);
+  if (redirectUri) url.searchParams.set('redirect_uri', redirectUri);
+  Object.entries(params).forEach(([key, value]) =>
+    url.searchParams.set(key, value)
+  );
+  return url.toString();
+};

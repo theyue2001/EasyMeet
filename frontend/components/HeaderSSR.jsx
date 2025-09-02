@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import HeaderClient from './HeaderClient';
+import { API_BASE } from "../utils/api";
 
 async function getUserFromServer() {
   try {
@@ -7,7 +8,8 @@ async function getUserFromServer() {
     const sessionCookie = cookieStore.get('jwt');
     if (!sessionCookie) return null;
 
-    const res = await fetch('http://localhost:8080/api/user-info', {
+    // const res = await fetch('http://localhost:8080/api/user-info', {
+    const res = await fetch(`${API_BASE}/api/user-info`, {
       headers: { Cookie: `jwt=${sessionCookie.value}` },
       cache: 'no-store',
     });

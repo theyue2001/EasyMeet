@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_BASE } from "../utils/api";
 
 export default function VerifyCodeForm({ email }) {
   const router = useRouter();
@@ -14,7 +15,8 @@ export default function VerifyCodeForm({ email }) {
     }
 
     try {
-      const res = await fetch('http://localhost:8080/api/auth/verify-code', {
+      // const res = await fetch('http://localhost:8080/api/auth/verify-code', {
+      const res = await fetch(`${API_BASE}/api/auth/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include', // 允許 cookie

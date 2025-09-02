@@ -9,6 +9,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-tw";
 import { DndContext, closestCenter } from "@dnd-kit/core";
+import { API_BASE, googleAuthUrl } from "../utils/api";
 import {
   arrayMove,
   SortableContext,
@@ -21,7 +22,7 @@ dayjs.locale("zh-tw");
 
 // const API_BASE =
 //   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+// const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
 const SortableMeeting = ({ meeting, onOpenDeleteModal }) => {
   const {
@@ -324,7 +325,8 @@ export default function GoogleCalendarClient({ initialData }) {
         {status !== "行程取得成功" && (
           <button
             onClick={() => {
-              window.location.href = `${API_BASE}/oauth2/authorization/google`;
+              // window.location.href = `${API_BASE}/oauth2/authorization/google`;
+              window.location.href = googleAuthUrl(window.location.href);
             }}
             className="bg-blue-600 text-white font-bold py-2 px-4 rounded-md hover:bg-blue-700 transition mb-4"
           >

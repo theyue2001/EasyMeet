@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { API_BASE, googleAuthUrl } from "../utils/api";
 
 export default function LoginClient({ defaultEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
@@ -14,7 +15,8 @@ export default function LoginClient({ defaultEmail }) {
     }
 
     try {
-      await fetch('http://localhost:8080/api/auth/send-code', {
+      // await fetch('http://localhost:8080/api/auth/send-code', {
+      await fetch(`${API_BASE}/api/auth/send-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import MeetingClient from "./MeetingClient";
+import { API_BASE } from "../utils/api";
 
 export default async function MeetingSSR({ params }) {
   const { code } = params;   // 從動態路由拿 code
@@ -12,7 +13,8 @@ export default async function MeetingSSR({ params }) {
     const cookieStore = cookies();
     const cookieHeader = cookieStore.getAll().map(c => `${c.name}=${c.value}`).join("; ");
 
-    res = await fetch(`http://localhost:8080/api/meetings/${code}`, {
+    // res = await fetch(`http://localhost:8080/api/meetings/${code}`, {
+    res = await fetch(`${API_BASE}/api/meetings/${code}`, {  
       method: "GET",
       cache: "no-store",
       headers: { Cookie: cookieHeader },

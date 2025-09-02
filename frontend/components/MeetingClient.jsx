@@ -2,6 +2,7 @@
 // import { _useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
+import { API_BASE, googleAuthUrl } from "../utils/api";
 
 export default function Meeting({ code, initialMeetingData }) {
   const [meetingData, setMeetingData] = useState(initialMeetingData);
@@ -22,7 +23,8 @@ export default function Meeting({ code, initialMeetingData }) {
 
   // 載入統計資料
   const loadStatistics = () => {
-    fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
+    // fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
+    fetch(`${API_BASE}/api/meetings/${code}/slot-stats`, {
       method: 'GET',
       credentials: 'include',
     }, [loadStatistics])
@@ -41,7 +43,8 @@ export default function Meeting({ code, initialMeetingData }) {
 
   // 獲取時間間格資訊
   useEffect(() => {
-    fetch(`http://localhost:8080/api/meetings/${code}`, {
+    // fetch(`http://localhost:8080/api/meetings/${code}`, {
+    fetch(`${API_BASE}/api/meetings/${code}`, {
       method: 'GET',
       credentials: 'include',
     })
@@ -90,7 +93,8 @@ export default function Meeting({ code, initialMeetingData }) {
   }, []);
 
   const handleSubmit = () => {
-    fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
+    // fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
+    fetch(`${API_BASE}/api/meetings/${code}/selections`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -113,7 +117,7 @@ export default function Meeting({ code, initialMeetingData }) {
       <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p> 
         <div className="w-full mb-4 text-center"> 
           <button 
-            onClick={() => window.location.href = 'http://localhost:8080/oauth2/authorization/google'} 
+            onClick={() => window.location.href = googleAuthUrl(window.location.href)} 
             className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition" > 
             <div className="flex flex-col items-center leading-tight"> 
               <span className="text-base">使用 Google 登入</span> 
@@ -345,7 +349,8 @@ export default function Meeting({ code, initialMeetingData }) {
 
                         if (selectedPlatform === "Google Meet") {
                           // 呼叫後端建立 Google Calendar 事件
-                          const calendarRes = await fetch("http://localhost:8080/api/calendar/events", {
+                          // const calendarRes = await fetch("http://localhost:8080/api/calendar/events", {
+                          const calendarRes = await fetch(`${API_BASE}/api/calendar/events`, {  
                             method: "POST",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
@@ -367,7 +372,8 @@ export default function Meeting({ code, initialMeetingData }) {
 
                          if (selectedPlatform === "Zoom") {
                           // 呼叫後端建立 Zoom 會議
-                          const zoomRes = await fetch("http://localhost:8080/api/zoom/meetings", {
+                          // const zoomRes = await fetch("http://localhost:8080/api/zoom/meetings", {
+                          const zoomRes = await fetch(`${API_BASE}/api/zoom/meetings`, {
                             method: "POST",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
@@ -389,7 +395,8 @@ export default function Meeting({ code, initialMeetingData }) {
                         }
 
                         if (selectedPlatform === "Microsoft Teams") {
-                          const teamsRes = await fetch("http://localhost:8080/api/teams/meetings", {
+                          // const teamsRes = await fetch("http://localhost:8080/api/teams/meetings", {
+                          const teamsRes = await fetch(`${API_BASE}/api/teams/meetings`, {
                             method: "POST",
                             credentials: "include",
                             headers: { "Content-Type": "application/json" },
@@ -410,7 +417,7 @@ export default function Meeting({ code, initialMeetingData }) {
                           meetLink = teamsData.joinUrl;
                         }
                         // 再呼叫通知 API
-                        await fetch(`http://localhost:8080/api/meetings/${code}/notify`, {
+                        await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
                           method: "POST",
                           credentials: "include",
                           headers: { "Content-Type": "application/json" },

@@ -1,0 +1,10 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/meeting/[code]/page": "/meeting/[code]",
+  "/CreateMeetingPage/page": "/CreateMeetingPage",
+  "/VerifyCode/page": "/VerifyCode",
+  "/meetingtime/page": "/meetingtime",
+  "/AiSchedulingPage/page": "/AiSchedulingPage",
+  "/Login/page": "/Login",
+  "/page": "/"
+}
