@@ -46,7 +46,7 @@ public class SecurityConfig {
     @Autowired
     private ClientRegistrationRepository clientRegistrationRepository;
     
-    @Value("${app.frontend.urls}")
+    @Value("${app.frontend.url:http://localhost:3000}")
     private String[] frontendUrls;
 
     //定義這個網站的安全規則（誰可以進入哪個 API）
