@@ -1,4 +1,4 @@
-import { apiUrl } from "@/utils/config";
+import { apiUrl } from "../utils/config";
 
 // 物件轉 query string（GET 用）
 function toQuery(params = {}) {

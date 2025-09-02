@@ -1,80 +1,25 @@
 {
   "pages": {
-    "/_not-found/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/app/_not-found/page-67afdf7e4ddc804a.js"
-    ],
     "/layout": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/css/f04299143a3bd3a9.css",
-      "static/chunks/app/layout-3d5addc1bc050d44.js"
-    ],
-    "/meeting/[code]/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/652-8378afe1b5d9e3f0.js",
-      "static/chunks/89-e71e95c456507a2d.js",
-      "static/chunks/app/meeting/[code]/page-511e5d42e66d6ce5.js"
-    ],
-    "/CreateMeetingPage/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/89-e71e95c456507a2d.js",
-      "static/chunks/app/CreateMeetingPage/page-7f821b7e90f31598.js"
-    ],
-    "/VerifyCode/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/app/VerifyCode/page-2fb2574c7f473fdb.js"
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/layout.css",
+      "static/chunks/app/layout.js"
     ],
     "/meetingtime/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/a6eb9415-82d5638a209660a5.js",
-      "static/chunks/652-8378afe1b5d9e3f0.js",
-      "static/chunks/196-262f997aad647592.js",
-      "static/chunks/89-e71e95c456507a2d.js",
-      "static/chunks/app/meetingtime/page-120d95fbb59bf5f6.js"
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/meetingtime/page.js"
+    ],
+    "/CreateMeetingPage/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/CreateMeetingPage/page.js"
     ],
     "/AiSchedulingPage/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/c6a54c64-80f8da237f24716f.js",
-      "static/chunks/635-8255c6ee187fe0d3.js",
-      "static/chunks/89-e71e95c456507a2d.js",
-      "static/chunks/app/AiSchedulingPage/page-6908e85e9bf782eb.js"
-    ],
-    "/Login/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/app/Login/page-ad53eb857e3498af.js"
-    ],
-    "/page": [
-      "static/chunks/webpack-6de807f751251483.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-e3bf15caf1f1e0f9.js",
-      "static/chunks/main-app-e6ac65ddd55921df.js",
-      "static/chunks/c6a54c64-80f8da237f24716f.js",
-      "static/chunks/635-8255c6ee187fe0d3.js",
-      "static/chunks/app/page-5c6e6f4d1aaa3739.js"
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/AiSchedulingPage/page.js"
     ]
   }
 }
