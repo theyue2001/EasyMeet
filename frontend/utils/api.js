@@ -1,4 +1,5 @@
-import { apiUrl } from "../utils/config";
+// import { apiUrl } from "../utils/config";
+import { apiUrl, API_BASE_URL } from "../utils/config";
 
 // 物件轉 query string（GET 用）
 function toQuery(params = {}) {
@@ -68,8 +69,10 @@ export const api = {
   delete: (path, options = {}) =>
     request(path, { method: "DELETE", ...options }),
 };
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+// export const API_BASE =
+//   process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+// OAuth base URL 與一般 API 共用同一環境變數，避免部署時預設指向 localhost
+export const API_BASE = API_BASE_URL ?? 'http://localhost:8080';
 
 export const googleAuthUrl = (redirectUri, params = {}) => {
   const url = new URL(`${API_BASE}/oauth2/authorization/google`);
