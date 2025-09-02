@@ -6,20 +6,10 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/meetingtime/page": [
+    "/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/meetingtime/page.js"
-    ],
-    "/CreateMeetingPage/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/CreateMeetingPage/page.js"
-    ],
-    "/AiSchedulingPage/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/AiSchedulingPage/page.js"
+      "static/chunks/app/page.js"
     ]
   }
 }
