@@ -34,7 +34,7 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
     private final JwtUtil jwtUtil;
     private final OAuth2AuthorizedClientService authorizedClientService;
 
-    @Value("${app.frontend.url}")
+    @Value("${app.frontend.url:http://localhost:3000}")
     private String frontendUrl;
 
     //➡️ 建構子，透過依賴注入方式（constructor injection）傳入上面兩個服務。
