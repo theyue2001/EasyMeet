@@ -7,7 +7,7 @@ package com.example.demo;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
-
+import org.springframework.beans.factory.annotation.Value;
 //👉 宣告這是一個 Spring 的設定類別（用來設定應用程式行為），會在應用程式啟動時自動載入。
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,7 +45,9 @@ public class SecurityConfig {
 
     @Autowired
     private ClientRegistrationRepository clientRegistrationRepository;
-
+    
+    @Value("${app.frontend.urls}")
+    private String[] frontendUrls;
 
     //定義這個網站的安全規則（誰可以進入哪個 API）
     @Bean
@@ -120,10 +122,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(Arrays.asList(
-                "http://localhost:3000",
-                "https://easymeet-frontend-latest.onrender.com"
-        ));// 前端網址
+        config.setAllowedOriginPatterns(Arrays.asList(frontendUrls)); //允許前端網域（React）
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));//允許前端哪些行為
         config.setAllowedHeaders(Arrays.asList("*")); //接收任何標頭（像是 Authorization）
         config.setAllowCredentials(true); //允許附帶 cookie 或 token（如果你的前端要用 cookie 帶身份）

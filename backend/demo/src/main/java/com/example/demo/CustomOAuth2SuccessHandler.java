@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 // 匯入工具類別，像是 Map、字串編碼（UTF-8）和錯誤處理
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -20,6 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import jakarta.servlet.http.Cookie;
+
+
 
 //➡️ 把這個類別標註為 Spring 管理的元件（Component），並實作 AuthenticationSuccessHandler 介面（使用者成功登入後會觸發）。
 @Component
@@ -30,6 +33,9 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
     //OAuth2AuthorizedClientService: 用來取得 OAuth2 授權客戶端資訊（例如 Access Token）。
     private final JwtUtil jwtUtil;
     private final OAuth2AuthorizedClientService authorizedClientService;
+
+    @Value("${app.frontend.url}")
+    private String frontendUrl;
 
     //➡️ 建構子，透過依賴注入方式（constructor injection）傳入上面兩個服務。
     //➡️ 當 Spring 建立 CustomOAuth2SuccessHandler 這個物件時，
@@ -83,13 +89,14 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
         // 建立 Cookie，並加入 response 中
         Cookie jwtCookie = new Cookie("jwt", jwtToken);
         jwtCookie.setHttpOnly(true); // 防止前端 JS 存取
-        jwtCookie.setSecure(false);  // 建議 production 開啟
+        jwtCookie.setSecure(true);  // 建議 production 開啟
         jwtCookie.setPath("/");
         jwtCookie.setMaxAge(24 * 60 * 60);
         response.addCookie(jwtCookie);
 
         // 設定導向網址，預設首頁
-        String redirectUrl = "http://localhost:3000/";
+        // String redirectUrl = "http://localhost:3000/";
+        String redirectUrl = frontendUrl;
 
         if (request.getCookies() != null) {
             for (Cookie c : request.getCookies()) { 
