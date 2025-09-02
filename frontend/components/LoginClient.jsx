@@ -1,7 +1,7 @@
 'use client'
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_BASE, googleAuthUrl } from "../utils/api";
+import { API_BASE } from "../utils/api";
 
 export default function LoginClient({ defaultEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
@@ -30,6 +30,7 @@ export default function LoginClient({ defaultEmail }) {
 
 //   const handleGoogleLogin = () => {
 //     window.location.href = 'http://localhost:8080/oauth2/authorization/google';
+//     window.location.href = googleAuthUrl(window.location.href);
 //   };
 
   return (

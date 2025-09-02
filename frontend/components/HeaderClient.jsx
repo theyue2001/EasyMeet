@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiUrl } from "../utils/config";
+// import { apiUrl } from "../utils/config";
 import { API_BASE, googleAuthUrl } from "../utils/api";
 
 export default function Header({ initialUser }) {
