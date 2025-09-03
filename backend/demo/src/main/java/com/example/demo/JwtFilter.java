@@ -45,7 +45,13 @@ public class JwtFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        //取得這次請求的路徑 UR
+        // ✅ 新增：放行 CORS 預檢（OPTIONS）
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        //取得這次請求的路徑 URI
         String path = request.getRequestURI();
 
         //如果目前路徑是白名單之一，就不檢查 JWT，直接放行到下一層 filter 或 controller
