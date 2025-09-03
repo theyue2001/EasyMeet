@@ -84,7 +84,7 @@ public class AuthController {
 
             Cookie cookie = new Cookie("jwt", token);
             cookie.setHttpOnly(true);
-            cookie.setSecure(false); // production 建議 true
+            cookie.setSecure(true); // production 建議 true
             cookie.setPath("/");
             cookie.setMaxAge(24 * 60 * 60);
             httpResponse.addCookie(cookie);
@@ -124,7 +124,7 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletResponse response) {
         Cookie cookie = new Cookie("jwt", null); // 名稱要對應 jwt
         cookie.setHttpOnly(true);
-        cookie.setSecure(false); // ⚠️ 若在本機測試，必須使用 https://localhost 才會生效
+        cookie.setSecure(true); // ⚠️ 若在本機測試，必須使用 https://localhost 才會生效
         cookie.setPath("/");
         cookie.setMaxAge(0); // 立即過期，瀏覽器會刪除
         response.addCookie(cookie);

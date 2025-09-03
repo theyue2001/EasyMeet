@@ -1,4 +1,3 @@
-// import { apiUrl } from "../utils/config";
 import { apiUrl, API_BASE_URL } from "../utils/config";
 
 // 物件轉 query string（GET 用）
