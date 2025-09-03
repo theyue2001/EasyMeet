@@ -14,6 +14,8 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseCookie;
+
 // 匯入工具類別，像是 Map、字串編碼（UTF-8）和錯誤處理
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -87,27 +89,33 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
         //response.sendRedirect("http://localhost:3000/?jwt=" + URLEncoder.encode(jwtToken, StandardCharsets.UTF_8));
 
         // 建立 Cookie，並加入 response 中
-        Cookie jwtCookie = new Cookie("jwt", jwtToken);
-        jwtCookie.setHttpOnly(true); // 防止前端 JS 存取
-        jwtCookie.setSecure(true);  // 建議 production 開啟
-        jwtCookie.setPath("/");
-        jwtCookie.setMaxAge(24 * 60 * 60);
-        response.addCookie(jwtCookie);
+        // Cookie jwtCookie = new Cookie("jwt", jwtToken);
+        // jwtCookie.setHttpOnly(true); // 防止前端 JS 存取
+        // jwtCookie.setSecure(true);  // 建議 production 開啟
+        // jwtCookie.setPath("/");
+        // jwtCookie.setMaxAge(24 * 60 * 60);
+        // response.addCookie(jwtCookie);
+        ResponseCookie cookie = ResponseCookie.from("jwt", jwtToken)
+                .httpOnly(true)
+                .secure(true)      // Render 用 HTTPS，保留 true
+                .sameSite("None")  // 🚀 必須設定，否則跨網域不帶 cookie
+                .path("/")
+                .maxAge(24 * 60 * 60)
+                .build();
+        response.addHeader("Set-Cookie", cookie.toString());
 
         // 設定導向網址，預設首頁
         // String redirectUrl = "http://localhost:3000/";
         String redirectUrl = frontendUrl;
 
         if (request.getCookies() != null) {
-            for (Cookie c : request.getCookies()) { 
+            for (jakarta.servlet.http.Cookie c : request.getCookies()) {
                 if ("redirect_uri".equals(c.getName())) {
                     redirectUrl = URLDecoder.decode(c.getValue(), StandardCharsets.UTF_8);
                     break;
                 }
             }
         }
-
-        // 最後導回
         response.sendRedirect(redirectUrl);
     }
 }

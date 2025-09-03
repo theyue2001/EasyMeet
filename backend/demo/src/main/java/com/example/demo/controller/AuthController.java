@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 //匯入 HttpStatus，它定義了所有常見的 HTTP 狀態碼
 //（例如 200 OK、401 Unauthorized、404 Not Found…），讓你在回應時不需要寫死數字，而是用語意化的表示方式。
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+
 //儲存驗證碼
 import java.util.Map;
 import java.util.HashMap;
@@ -35,9 +37,9 @@ import jakarta.servlet.http.Cookie;
 //👉 負責處理「登入驗證」的 REST API 控制器，回傳 JSON。
 @RestController
 //👉 所有 API 路徑都會以 /api/auth 開頭。
-@RequestMapping("/api/auth")
+@RequestMapping("/api/auth" )
 //👉 允許跨網域請求（CORS），任何前端網域都能呼叫這些 API。
-@CrossOrigin(origins = "*")
+@CrossOrigin(origins = "*", allowCredentials = "true")
 public class AuthController {
 
     //👉 自動注入 EmailService。
@@ -82,12 +84,20 @@ public class AuthController {
 
             String token = JwtUtil.generateToken(claims);
 
-            Cookie cookie = new Cookie("jwt", token);
-            cookie.setHttpOnly(true);
-            cookie.setSecure(true); // production 建議 true
-            cookie.setPath("/");
-            cookie.setMaxAge(24 * 60 * 60);
-            httpResponse.addCookie(cookie);
+            // Cookie cookie = new Cookie("jwt", token);
+            // cookie.setHttpOnly(true);
+            // cookie.setSecure(true); // production 建議 true
+            // cookie.setPath("/");
+            // cookie.setMaxAge(24 * 60 * 60);
+            // httpResponse.addCookie(cookie);
+            ResponseCookie cookie = ResponseCookie.from("jwt", token)
+                    .httpOnly(true)
+                    .secure(true)
+                    .sameSite("None")
+                    .path("/")
+                    .maxAge(24 * 60 * 60)
+                    .build();
+            httpResponse.addHeader("Set-Cookie", cookie.toString());
 
             response.put("success", true);
             response.put("user", claims);
