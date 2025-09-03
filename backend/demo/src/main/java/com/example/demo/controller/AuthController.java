@@ -32,14 +32,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import jakarta.servlet.http.Cookie;
 import org.springframework.http.ResponseEntity;
 
-import jakarta.servlet.http.Cookie;
-
 //👉 負責處理「登入驗證」的 REST API 控制器，回傳 JSON。
 @RestController
 //👉 所有 API 路徑都會以 /api/auth 開頭。
 @RequestMapping("/api/auth" )
 //👉 允許跨網域請求（CORS），任何前端網域都能呼叫這些 API。
-@CrossOrigin(origins = "*", allowCredentials = "true")
+@CrossOrigin(
+  origins = {
+    "http://localhost:3000",
+    "https://easymeet-frontend.onrender.com"
+  },
+  allowCredentials = "true"
+)
 public class AuthController {
 
     //👉 自動注入 EmailService。
