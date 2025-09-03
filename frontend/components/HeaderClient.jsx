@@ -11,6 +11,21 @@ export default function Header({ initialUser }) {
   const menuRef = useRef(null);
   const router = useRouter();
 
+  useEffect(() => {
+    if (user) return;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/user-info`, {
+          method: "GET",
+          credentials: "include", 
+        });
+        if (res.ok) setUser(await res.json());
+      } catch (e) {
+        console.error('取使用者失敗', e);
+      }
+    })();
+  }, [user]);
+
   // 點擊外部關閉選單
   useEffect(() => {
     function handleClickOutside(event) {
