@@ -117,23 +117,54 @@ public class AuthController {
 
     //✅ API3：查看使用者資訊
     //✅ 前端送來一個 token，這邊會解碼，並回傳該用戶的基本資料。
+    // @GetMapping("/user-info")
+    // public Map<String, Object> getUserInfo(@RequestHeader("Authorization") String authHeader) {
+    //     if (authHeader != null && authHeader.startsWith("Bearer ")) {
+    //         String token = authHeader.substring(7);// 去掉 "Bearer " 開頭
+    //         Map<String, Object> claims = JwtUtil.parseToken(token); // 用 JwtUtil 解碼 token
+
+    //         Map<String, Object> userInfo = new HashMap<>();
+    //         userInfo.put("email", claims.get("email"));
+    //         userInfo.put("picture", claims.get("picture"));
+    //         userInfo.put("name", claims.get("name"));
+    //         userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
+
+    //         return userInfo;
+    //     }
+    //     // 若沒有 token 或錯誤格式
+    //     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
+    // }
     @GetMapping("/user-info")
-    public Map<String, Object> getUserInfo(@RequestHeader("Authorization") String authHeader) {
+    public Map<String, Object> getUserInfo(
+            @CookieValue(value = "jwt", required = false) String jwtCookie,  // ① 多讀 cookie
+            @RequestHeader(value = "Authorization", required = false) String authHeader) { // ② header 也保留
+
+        String token = null;
+
+        // ③ 先檢查 Authorization header
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);// 去掉 "Bearer " 開頭
-            Map<String, Object> claims = JwtUtil.parseToken(token); // 用 JwtUtil 解碼 token
-
-            Map<String, Object> userInfo = new HashMap<>();
-            userInfo.put("email", claims.get("email"));
-            userInfo.put("picture", claims.get("picture"));
-            userInfo.put("name", claims.get("name"));
-            userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
-
-            return userInfo;
+            token = authHeader.substring(7);
         }
-        // 若沒有 token 或錯誤格式
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
+        // ④ 如果 header 沒有，就退而求其次，從 cookie 拿
+        else if (jwtCookie != null) {
+            token = jwtCookie;
+        }
+
+        if (token == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
+        }
+
+        Map<String, Object> claims = JwtUtil.parseToken(token);
+
+        Map<String, Object> userInfo = new HashMap<>();
+        userInfo.put("email", claims.get("email"));
+        userInfo.put("picture", claims.get("picture"));
+        userInfo.put("name", claims.get("name"));
+        userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
+
+        return userInfo;
     }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletResponse response) {
         Cookie cookie = new Cookie("jwt", null); // 名稱要對應 jwt
