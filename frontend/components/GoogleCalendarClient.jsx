@@ -80,10 +80,6 @@ export default function GoogleCalendarClient({ initialData }) {
 
   const calendarRef = useRef(null);
 
-  
-  console.log("API_BASE =", API_BASE);
-
-
   // 刪除會議 modal 狀態
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingMeeting, setDeletingMeeting] = useState(null);
@@ -125,9 +121,7 @@ export default function GoogleCalendarClient({ initialData }) {
       method: "GET",
       credentials: "include",
     })
-      .then(async (res) => {
-        const json = await res.json().catch(() => ({}));
-        console.log("[我的會議] status=", res.status, "json=", json);
+      .then((res) => {
         if (!res.ok) throw new Error("取得我的會議失敗");
         return res.json();
       })
@@ -139,9 +133,7 @@ export default function GoogleCalendarClient({ initialData }) {
       method: "GET",
       credentials: "include",
     })
-      .then(async (res) => {
-        const json = await res.json().catch(() => []);
-        console.log("[我參與的會議] status=", res.status, "json=", json);
+      .then((res) => {
         if (!res.ok) throw new Error("取得參加的會議失敗");
         return res.json();
       })

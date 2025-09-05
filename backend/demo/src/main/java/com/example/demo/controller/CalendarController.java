@@ -5,7 +5,6 @@ import com.example.demo.TokenStore;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-import org.apache.http.protocol.HTTP;
 //ResponseEntity、HttpStatus、HttpHeaders、MediaType 等 HTTP 基本型別。
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
