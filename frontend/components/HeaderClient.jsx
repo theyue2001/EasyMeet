@@ -18,13 +18,14 @@ export default function Header({ initialUser }) {
         const res = await fetch(`${API_BASE}/api/auth/user-info`, {
           method: "GET",
           credentials: "include", 
+          cache: 'no-store',
         });
         if (res.ok) setUser(await res.json());
       } catch (e) {
         console.error('取使用者失敗', e);
       }
     })();
-  }, [user]);
+  }, []);
 
   // 點擊外部關閉選單
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function Header({ initialUser }) {
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: 'POST',
         credentials: 'include',
+        cache: 'no-store',
       });
       // await api.post("/api/auth/logout");
     } catch (error) {

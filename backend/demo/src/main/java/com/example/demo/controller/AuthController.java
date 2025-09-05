@@ -29,7 +29,6 @@ import org.springframework.http.ResponseCookie;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
-import jakarta.servlet.http.Cookie;
 import org.springframework.http.ResponseEntity;
 
 //👉 負責處理「登入驗證」的 REST API 控制器，回傳 JSON。
@@ -101,8 +100,8 @@ public class AuthController {
                     .path("/")
                     .maxAge(24 * 60 * 60)
                     .build();
+            addJwtCookie(httpResponse, token, 24 * 60 * 60);
             httpResponse.addHeader("Set-Cookie", cookie.toString());
-
             response.put("success", true);
             response.put("user", claims);
             return response;
@@ -117,23 +116,6 @@ public class AuthController {
 
     //✅ API3：查看使用者資訊
     //✅ 前端送來一個 token，這邊會解碼，並回傳該用戶的基本資料。
-    // @GetMapping("/user-info")
-    // public Map<String, Object> getUserInfo(@RequestHeader("Authorization") String authHeader) {
-    //     if (authHeader != null && authHeader.startsWith("Bearer ")) {
-    //         String token = authHeader.substring(7);// 去掉 "Bearer " 開頭
-    //         Map<String, Object> claims = JwtUtil.parseToken(token); // 用 JwtUtil 解碼 token
-
-    //         Map<String, Object> userInfo = new HashMap<>();
-    //         userInfo.put("email", claims.get("email"));
-    //         userInfo.put("picture", claims.get("picture"));
-    //         userInfo.put("name", claims.get("name"));
-    //         userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
-
-    //         return userInfo;
-    //     }
-    //     // 若沒有 token 或錯誤格式
-    //     throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
-    // }
     @GetMapping("/user-info")
     public Map<String, Object> getUserInfo(
             @CookieValue(value = "jwt", required = false) String jwtCookie,  // ① 多讀 cookie
@@ -165,19 +147,33 @@ public class AuthController {
         return userInfo;
     }
 
-    @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletResponse response) {
-        Cookie cookie = new Cookie("jwt", null); // 名稱要對應 jwt
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true); // ⚠️ 若在本機測試，必須使用 https://localhost 才會生效
-        cookie.setPath("/");
-        cookie.setMaxAge(0); // 立即過期，瀏覽器會刪除
-        response.addCookie(cookie);
-        return ResponseEntity.ok().build();
-    }
+   @PostMapping("/logout")
+   public ResponseEntity<Void> logout(HttpServletResponse response) {
+       // [改] 用 ResponseCookie，鏡像 SameSite=None; Secure; Path=/; HttpOnly
+       addJwtCookie(response, null, 0); // Max-Age=0 → 立即過期
+       // [可選] 如果有用到 JSESSIONID，也一併清掉（同樣鏡像屬性）
+       ResponseCookie js = ResponseCookie.from("JSESSIONID", "")
+               .httpOnly(true).secure(true).sameSite("None").path("/").maxAge(0)
+               .build();
+       response.addHeader("Set-Cookie", js.toString());
+       return ResponseEntity.noContent().build();
+   }
 
     //驗證碼產生器
     private String generateCode() {
         return String.valueOf((int)((Math.random() * 900000) + 100000)); // 產生 6 位數
     }
+
+    // [加] 產生鏡像屬性的 Set-Cookie（SameSite=None; Secure; HttpOnly; Path=/）
+    private void addJwtCookie(HttpServletResponse res, String value, long maxAgeSeconds) {
+        ResponseCookie cookie = ResponseCookie.from("jwt", value == null ? "" : value)
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("None")
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .build();
+        res.addHeader("Set-Cookie", cookie.toString());
+    }
+
 }
