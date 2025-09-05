@@ -1,13 +1,14 @@
 // app/calendar/GoogleCalendarClient.jsx
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-tw";
+
+import React, { useRef, useState, useEffect } from "react";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import { API_BASE, googleAuthUrl } from "../utils/api";
 import {
@@ -19,10 +20,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 dayjs.locale("zh-tw");
-
-// const API_BASE =
-//   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-// const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
 const SortableMeeting = ({ meeting, onOpenDeleteModal }) => {
   const {
@@ -83,6 +80,10 @@ export default function GoogleCalendarClient({ initialData }) {
 
   const calendarRef = useRef(null);
 
+  
+  console.log("API_BASE =", API_BASE);
+
+
   // 刪除會議 modal 狀態
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingMeeting, setDeletingMeeting] = useState(null);
@@ -124,7 +125,9 @@ export default function GoogleCalendarClient({ initialData }) {
       method: "GET",
       credentials: "include",
     })
-      .then((res) => {
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        console.log("[我的會議] status=", res.status, "json=", json);
         if (!res.ok) throw new Error("取得我的會議失敗");
         return res.json();
       })
@@ -136,7 +139,9 @@ export default function GoogleCalendarClient({ initialData }) {
       method: "GET",
       credentials: "include",
     })
-      .then((res) => {
+      .then(async (res) => {
+        const json = await res.json().catch(() => []);
+        console.log("[我參與的會議] status=", res.status, "json=", json);
         if (!res.ok) throw new Error("取得參加的會議失敗");
         return res.json();
       })
@@ -177,6 +182,31 @@ export default function GoogleCalendarClient({ initialData }) {
         setStatus("取得行程失敗，請確認權限或重新登入");
       });
   }, [user]);
+
+// --- CSR：將 EasyMeet 會議加入事件列表 ---
+  useEffect(() => {
+    const easyMeetEvents = [...myMeetings, ...otherMeetings]
+      .map((m) => {
+        const start = m.start || m.startDate || m.startTime || null;
+        const end   = m.end   || m.endDate   || m.endTime   || null;
+        return start && end ? {
+          id: `EM-${m.code}`,
+          title: `會議：${m.title || "（未命名會議）"}`,
+          start,
+          end,
+          allDay: String(start).length === 10,
+          calendarName: "EasyMeet",
+        } : null;
+      })
+      .filter(Boolean);
+
+    setEvents((prev) => {
+      const others = prev.filter((e) => !String(e.id).startsWith("EM-"));
+      return [...others, ...easyMeetEvents];
+    });
+  }, [myMeetings, otherMeetings]);
+
+
 
   // 過濾事件（依類別開關）
   const filteredEvents = events.filter(
