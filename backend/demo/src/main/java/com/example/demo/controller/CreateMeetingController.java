@@ -5,7 +5,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.WebUtils;
+
 import com.example.demo.dto.MeetingDTO;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.example.demo.InvitationRequest;
@@ -17,8 +22,7 @@ import java.time.LocalDateTime;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.http.ResponseEntity;
-
-
+import jakarta.servlet.http.Cookie;
 @RestController
 @RequestMapping("/api/meetings")
 @CrossOrigin
@@ -26,9 +30,33 @@ public class CreateMeetingController {
 
     @Autowired
     private EmailService emailService;
+    private com.example.demo.Util.JwtUtil jwtUtil; 
 
     private final Map<String, MeetingDTO> meetingStorage = new ConcurrentHashMap<>();
     private final Map<String, Map<String, List<String>>> selectionStorage = new ConcurrentHashMap<>();
+
+    private String getUserEmail(Authentication authentication, HttpServletRequest request) {
+    // 1) OAuth2 登入（Google）
+        if (authentication != null && authentication.isAuthenticated()) {
+            if (authentication.getPrincipal() instanceof OAuth2User oauth) {
+                String email = oauth.getAttribute("email");
+                if (email != null) return email;
+            }
+            // 2) 若你的安全濾器已把 email 放在 principal/name，這裡也能取到
+            String name = authentication.getName();
+            if (name != null && name.contains("@")) return name; // 可保守判斷
+        }
+
+        // 3) 從 Cookie 解析自家 JWT
+        Cookie c = WebUtils.getCookie(request, "jwt");
+        if (c != null) {
+            try {
+                String email = jwtUtil.extractEmail(c.getValue()); // ★ 你的工具方法
+                if (email != null) return email;
+            } catch (Exception ignore) {}
+        }
+        return null;
+    }
 
     @PostMapping("/invite")
     public void sendMeetingInvitations(@RequestBody InvitationRequest request) {
@@ -38,16 +66,21 @@ public class CreateMeetingController {
         }
     }
     @PostMapping
-    public Map<String, String> createMeeting(@RequestBody MeetingDTO dto) {
+    public Map<String, String> createMeeting(
+            @RequestBody MeetingDTO dto,
+            Authentication authentication,
+            HttpServletRequest request) {
+
+        String email = getUserEmail(authentication, request);
+        if (email == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登入");
+
         String code = UUID.randomUUID().toString().substring(0, 8);
-        System.out.println("✅ 建立會議代碼：" + code + "，標題：" + dto.getTitle());
-
-        List<String> slots = generateTimeSlots(dto);
-        dto.setTimeSlots(slots);
-
-        meetingStorage.put(code, dto); // ✅ 存進記憶體
+        dto.setCreatorEmail(email);                 // ★ 由後端寫入建立者
+        dto.setTimeSlots(generateTimeSlots(dto));
+        meetingStorage.put(code, dto);
         return Map.of("code", code);
     }
+
 
     // 工具函式：產生所有時間格子
     private List<String> generateTimeSlots(MeetingDTO dto) {
@@ -134,50 +167,44 @@ public class CreateMeetingController {
 
         return slotInfo;
     }
+
     @GetMapping("/my")
-    public List<Map<String, String>> getMyMeetings(Authentication authentication) {
-        String email = authentication.getName();
+    public List<Map<String, String>> getMyMeetings(Authentication authentication, HttpServletRequest request) {
+        String email = getUserEmail(authentication, request);
+        if (email == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登入");
+
         List<Map<String, String>> result = new ArrayList<>();
-
-        for (Map.Entry<String, MeetingDTO> entry : meetingStorage.entrySet()) {
-            String code = entry.getKey();
-            MeetingDTO dto = entry.getValue();
-
+        meetingStorage.forEach((code, dto) -> {
             if (email.equals(dto.getCreatorEmail())) {
-                Map<String, String> meetingInfo = new HashMap<>();
-                meetingInfo.put("code", code);
-                meetingInfo.put("title", dto.getTitle());
-                meetingInfo.put("startDate", dto.getStartDate());
-                meetingInfo.put("endDate", dto.getEndDate());
-                result.add(meetingInfo);
+                result.add(Map.of(
+                    "code", code,
+                    "title", dto.getTitle(),
+                    "startDate", dto.getStartDate(),
+                    "endDate", dto.getEndDate()
+                ));
             }
-        }
-
+        });
         return result;
     }
+
     @GetMapping("/participated")
-    public List<Map<String, String>> getParticipatedMeetings(Authentication authentication) {
-        String email = authentication.getName();
+    public List<Map<String, String>> getParticipatedMeetings(Authentication authentication, HttpServletRequest request) {
+        String email = getUserEmail(authentication, request);
+        if (email == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登入");
+
         List<Map<String, String>> result = new ArrayList<>();
-
-        for (Map.Entry<String, MeetingDTO> entry : meetingStorage.entrySet()) {
-            String code = entry.getKey();
-            MeetingDTO dto = entry.getValue();
-
-            // 加上 null 檢查
+        meetingStorage.forEach((code, dto) -> {
             List<String> invited = dto.getInvitedEmails();
             if (!email.equals(dto.getCreatorEmail()) &&
-                    invited != null && invited.contains(email)) {
-
-                Map<String, String> meetingInfo = new HashMap<>();
-                meetingInfo.put("code", code);
-                meetingInfo.put("title", dto.getTitle());
-                meetingInfo.put("startDate", dto.getStartDate());
-                meetingInfo.put("endDate", dto.getEndDate());
-                result.add(meetingInfo);
+                invited != null && invited.contains(email)) {
+                result.add(Map.of(
+                    "code", code,
+                    "title", dto.getTitle(),
+                    "startDate", dto.getStartDate(),
+                    "endDate", dto.getEndDate()
+                ));
             }
-        }
-
+        });
         return result;
     }
 

@@ -21,12 +21,11 @@ export default function Intro({ children }) {
         className={`
           fixed inset-0 z-[9999] flex items-center justify-center 
           bg-gradient-to-br from-blue-800 via-blue-600 to-blue-500
-          backdrop-blur-md
-          transition-all duration-1000 ease-in-out
-          ${animateOut ? 'opacity-0 scale-110 blur-sm' : 'opacity-100 scale-100 blur-0'}
+          backdrop-blur-md transition-all duration-1000 ease-in-out
+          ${animateOut ? 'opacity-0 md:scale-110 scale-105 blur-sm' : 'opacity-100 scale-100 blur-0'}
         `}
       >
-        <h1 className="text-white text-5xl font-bold animate-fade-in">EasyMeet.</h1>
+        <h1 className="text-white text-5xl font-bold animate-fade-in text-[clamp(28px,9vw,56px)]">EasyMeet.</h1>
       </div>
     );
   }

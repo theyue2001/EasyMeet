@@ -40,7 +40,7 @@ export default function CreateMeetingClient() {
     }
 
     try {
-      const email = localStorage.getItem("email");
+      //const email = localStorage.getItem("email");
 
       // const res = await fetch('http://localhost:8080/api/meetings', {
       const res = await fetch(`${API_BASE}/api/meetings`, {
@@ -56,7 +56,7 @@ export default function CreateMeetingClient() {
           startTime,
           endTime,
           interval,
-          creatorEmail: email,
+          //creatorEmail: email,
           invitedEmails: invitees.filter(e => e.trim() !== ''),
         }),
       });
