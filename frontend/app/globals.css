@@ -49,3 +49,43 @@ html.dark input::-webkit-calendar-picker-indicator {
 .fc-button.fc-customToday-button {
   @apply text-white bg-blue-600 border-white hover:bg-blue-100 hover:border-white hover:text-blue-600;
 }
+.fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
+  flex: 1 1 auto !important;
+  display: flex;
+  justify-content: center;
+  min-width: 0 !important; /* 允許壓縮 */
+}
+
+/* 標題不換行，太長時做省略號 */
+.fc .fc-toolbar-title {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 手機時縮小字級與按鈕 padding，留更多空間給標題 */
+@media (max-width: 768px) {
+  .fc .fc-toolbar-title {
+    font-size: 16px !important;          /* 你可以改成 14~18 之間 */
+    line-height: 1.2 !important;
+  }
+  .fc .fc-button {
+    padding: 4px 8px !important;
+    font-size: 12px !important;
+  }
+  .fc .fc-col-header-cell-cushion {
+    padding: 4px 0 !important;
+    font-size: 12px !important;
+  }
+  .fc .fc-timegrid-slot-label,
+  .fc .fc-daygrid-day-number {
+    font-size: 11px !important;
+  }
+}
+@layer utilities {
+  /* 共用毛玻璃樣式 = 登入彈窗的配方 */
+  .glass-panel {
+    @apply bg-white/5 backdrop-blur-[10px] border border-white/40
+           shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10;
+  }
+}

@@ -64,6 +64,122 @@ const SortableMeeting = ({ meeting, onOpenDeleteModal }) => {
   );
 };
 
+function SidebarContent({
+  selectedDate,
+  setSelectedDate,
+  categories,
+  handleCategoryChange,
+  myMeetings,
+  otherMeetings,
+  handleDragEnd_myMeetings,
+  handleDragEnd_otherMeetings,
+  setDeletingMeeting,
+  setIsDeleteOpen,
+  isMobile = false,
+  onClose,
+}) {
+  return (
+    <div
+      className={`${
+        isMobile
+          // 👉 手機抽屜：更實心的毛玻璃 + 降低背景亮度 + 白字
+          ? "glass-panel bg-white/15 backdrop-brightness-75 text-white"
+          // 👉 桌機左欄：維持原本樣式
+          : "backdrop-blur-md bg-white/20"
+      } rounded-2xl p-6`}
+    >
+      <div className="flex items-center justify-between mb-4">
+        <h2 className={`text-lg font-bold ${isMobile ? "text-white" : "text-black"}`}>日曆</h2>
+      </div>
+
+      <div className="mb-6">
+        <input
+          type="date"
+          value={selectedDate}
+          onChange={(e) => setSelectedDate(e.target.value)}
+          className="w-full p-2 border border-white/40 rounded-xl bg-white text-gray-900 focus:outline-none"
+        />
+      </div>
+
+      <div className="mb-4">
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我的日曆
+        </h3>
+        {Object.keys(categories).length === 0 ? (
+          <p className={`text-sm ${isMobile ? "text-white/70" : "text-gray-500"}`}>尚未載入類別</p>
+        ) : (
+          Object.keys(categories).map((name) => (
+            <label key={name} className="flex items-center space-x-2 text-sm mb-2">
+              <input
+                type="checkbox"
+                checked={!!categories[name]}
+                onChange={() => handleCategoryChange(name)}
+                className="accent-blue-500"
+              />
+              <span className={`${isMobile ? "text-white/90" : ""}`}>{name}</span>
+            </label>
+          ))
+        )}
+      </div>
+
+      {/* 我的會議 */}
+      <div className="border-t pt-4 border-white/40">
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我的會議
+        </h3>
+        <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd_myMeetings}>
+          <SortableContext items={myMeetings.map((m) => m.code)} strategy={verticalListSortingStrategy}>
+            <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
+              {myMeetings.length === 0 ? (
+                <li className={`${isMobile ? "text-white/70" : "text-gray-500"}`}>尚未建立會議</li>
+              ) : (
+                myMeetings.map((meeting) => (
+                  <SortableMeeting
+                    key={meeting.code}
+                    meeting={meeting}
+                    onOpenDeleteModal={() => {
+                      setDeletingMeeting(meeting);
+                      setIsDeleteOpen(true);
+                    }}
+                  />
+                ))
+              )}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      </div>
+
+      {/* 我參與的會議 */}
+      <div className="border-t pt-4 border-white/40 mt-4">
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我參與的會議
+        </h3>
+        <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd_otherMeetings}>
+          <SortableContext items={otherMeetings.map((m) => m.code)} strategy={verticalListSortingStrategy}>
+            <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
+              {otherMeetings.length === 0 ? (
+                <li className={`${isMobile ? "text-white/70" : "text-gray-500"}`}>尚未參加其他會議</li>
+              ) : (
+                otherMeetings.map((meeting) => (
+                  <SortableMeeting
+                    key={meeting.code}
+                    meeting={meeting}
+                    onOpenDeleteModal={() => {
+                      setDeletingMeeting(meeting);
+                      setIsDeleteOpen(true);
+                    }}
+                  />
+                ))
+              )}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      </div>
+    </div>
+  );
+}
+
+
 export default function GoogleCalendarClient({ initialData }) {
   // --- 初始狀態（來自 SSR） ---
   const [user, setUser] = useState(initialData.user);
@@ -74,9 +190,8 @@ export default function GoogleCalendarClient({ initialData }) {
   const [events, setEvents] = useState(initialData.events || []);
   const [categories, setCategories] = useState(initialData.categories || {});
   const [status, setStatus] = useState(initialData.status || "");
-  const [selectedDate, setSelectedDate] = useState(
-    dayjs().format("YYYY-MM-DD")
-  );
+  const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const calendarRef = useRef(null);
 
@@ -84,13 +199,10 @@ export default function GoogleCalendarClient({ initialData }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingMeeting, setDeletingMeeting] = useState(null);
 
-  // --- CSR：若 SSR 沒有 user，嘗試在瀏覽器端取得 ---
+  // 若 SSR 沒有 user → 瀏覽器端取得
   useEffect(() => {
     if (user) return;
-    fetch(`${API_BASE}/api/user-info`, {
-      method: "GET",
-      credentials: "include",
-    })
+    fetch(`${API_BASE}/api/user-info`, { method: "GET", credentials: "include" })
       .then((res) => {
         if (res.status === 401) return null;
         if (!res.ok) throw new Error("取得使用者資訊失敗");
@@ -109,18 +221,14 @@ export default function GoogleCalendarClient({ initialData }) {
       .catch((err) => console.error(err));
   }, [user]);
 
-  // --- CSR：當有 user 後，抓取會議清單 ---
+  // 有 user 後抓會議清單
   useEffect(() => {
     if (!user) {
       setStatus("請先登入，才可以取得行程");
       return;
     }
 
-    // 我的會議
-    fetch(`${API_BASE}/api/meetings/my`, {
-      method: "GET",
-      credentials: "include",
-    })
+    fetch(`${API_BASE}/api/meetings/my`, { method: "GET", credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("取得我的會議失敗");
         return res.json();
@@ -128,7 +236,6 @@ export default function GoogleCalendarClient({ initialData }) {
       .then((data) => setMyMeetings(data))
       .catch((err) => console.error(err));
 
-    // 我參與的會議
     fetch(`${API_BASE}/api/meetings/participated`, {
       method: "GET",
       credentials: "include",
@@ -141,15 +248,12 @@ export default function GoogleCalendarClient({ initialData }) {
       .catch((err) => console.error(err));
   }, [user]);
 
-  // --- CSR：當有 user 後，抓取 Google Calendar 事件 ---
+  // 有 user 後抓 Google Calendar 事件
   useEffect(() => {
     if (!user) return;
 
     setStatus("正在取得行程...");
-    fetch(`${API_BASE}/api/calendar/events`, {
-      method: "GET",
-      credentials: "include",
-    })
+    fetch(`${API_BASE}/api/calendar/events`, { method: "GET", credentials: "include" })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         console.log("行程 API 回應:", res.status, json);
@@ -175,20 +279,22 @@ export default function GoogleCalendarClient({ initialData }) {
       });
   }, [user]);
 
-// --- CSR：將 EasyMeet 會議加入事件列表 ---
+  // 將 EasyMeet 會議加入事件列表
   useEffect(() => {
     const easyMeetEvents = [...myMeetings, ...otherMeetings]
       .map((m) => {
         const start = m.start || m.startDate || m.startTime || null;
-        const end   = m.end   || m.endDate   || m.endTime   || null;
-        return start && end ? {
-          id: `EM-${m.code}`,
-          title: `會議：${m.title || "（未命名會議）"}`,
-          start,
-          end,
-          allDay: String(start).length === 10,
-          calendarName: "EasyMeet",
-        } : null;
+        const end = m.end || m.endDate || m.endTime || null;
+        return start && end
+          ? {
+              id: `EM-${m.code}`,
+              title: `會議：${m.title || "（未命名會議）"}`,
+              start,
+              end,
+              allDay: String(start).length === 10,
+              calendarName: "EasyMeet",
+            }
+          : null;
       })
       .filter(Boolean);
 
@@ -197,8 +303,6 @@ export default function GoogleCalendarClient({ initialData }) {
       return [...others, ...easyMeetEvents];
     });
   }, [myMeetings, otherMeetings]);
-
-
 
   // 過濾事件（依類別開關）
   const filteredEvents = events.filter(
@@ -228,7 +332,7 @@ export default function GoogleCalendarClient({ initialData }) {
     setOtherMeetings((prev) => arrayMove(prev, oldIndex, newIndex));
   };
 
-  // 日期選擇 → 導到對應日期（保留你原本 UI，也把動作補齊）
+  // 日期選擇 → 導到對應日期
   useEffect(() => {
     const api = calendarRef.current?.getApi?.();
     if (api && selectedDate) {
@@ -236,118 +340,55 @@ export default function GoogleCalendarClient({ initialData }) {
     }
   }, [selectedDate]);
 
+  // 視窗尺寸改變時讓 FullCalendar 重算
+  useEffect(() => {
+    const api = calendarRef.current?.getApi?.();
+    const onResize = () => api?.updateSize();
+    window.addEventListener("resize", onResize);
+    onResize();
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // 手機抽屜開/關後也重算（關閉時）
+  useEffect(() => {
+    if (!mobileSidebarOpen) {
+      setTimeout(() => calendarRef.current?.getApi?.().updateSize(), 50);
+    }
+  }, [mobileSidebarOpen]);
+
   return (
-    <div className="flex h-screen p-4">
-      {/* 左側欄 */}
-      <div className="w-72 mr-4 backdrop-blur-md bg-white/60 shadow-lg rounded-2xl p-6 border border-white/30">
-        <h2 className="text-lg font-bold mb-4">日曆</h2>
-
-        <div className="mb-6">
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="w-full p-2 border border-gray-300 rounded-xl bg-white bg-opacity-70 focus:outline-none"
-          />
-        </div>
-
-        <div className="mb-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">我的日曆</h3>
-          {Object.keys(categories).length === 0 ? (
-            <p className="text-sm text-gray-500">尚未載入類別</p>
-          ) : (
-            Object.keys(categories).map((name) => (
-              <label
-                key={name}
-                className="flex items-center space-x-2 text-sm mb-2"
-              >
-                <input
-                  type="checkbox"
-                  checked={!!categories[name]}
-                  onChange={() => handleCategoryChange(name)}
-                  className="accent-blue-500"
-                />
-                <span>{name}</span>
-              </label>
-            ))
-          )}
-        </div>
-
-        {/* 我的會議 */}
-        <div className="border-t pt-4 border-white/40">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">我的會議</h3>
-          <DndContext
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd_myMeetings}
-          >
-            <SortableContext
-              items={myMeetings.map((m) => m.code)}
-              strategy={verticalListSortingStrategy}
-            >
-              <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
-                {myMeetings.length === 0 ? (
-                  <li className="text-gray-500">尚未建立會議</li>
-                ) : (
-                  myMeetings.map((meeting) => (
-                    <SortableMeeting
-                      key={meeting.code}
-                      meeting={meeting}
-                      listeners={{ onPointerDown: (e) => e.preventDefault() }}
-                      onOpenDeleteModal={() => {
-                        setDeletingMeeting(meeting);
-                        setIsDeleteOpen(true);
-                      }}
-                    />
-                  ))
-                )}
-              </ul>
-            </SortableContext>
-          </DndContext>
-        </div>
-
-        {/* 我參與的會議 */}
-        <div className="border-t pt-4 border-white/40 mt-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            我參與的會議
-          </h3>
-          <DndContext
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd_otherMeetings}
-          >
-            <SortableContext
-              items={otherMeetings.map((m) => m.code)}
-              strategy={verticalListSortingStrategy}
-            >
-              <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
-                {otherMeetings.length === 0 ? (
-                  <li className="text-gray-500">尚未參加其他會議</li>
-                ) : (
-                  otherMeetings.map((meeting) => (
-                    <SortableMeeting
-                      key={meeting.code}
-                      meeting={meeting}
-                      listeners={{ onPointerDown: (e) => e.preventDefault() }}
-                      onOpenDeleteModal={() => {
-                        setDeletingMeeting(meeting);
-                        setIsDeleteOpen(true);
-                      }}
-                    />
-                  ))
-                )}
-              </ul>
-            </SortableContext>
-          </DndContext>
-        </div>
+    <div className="flex h-screen p-4 flex-col md:flex-row">
+      {/* 桌機：左側欄 */}
+      <div className="hidden md:block md:w-72 md:mr-4">
+        <SidebarContent
+          selectedDate={selectedDate}
+          setSelectedDate={setSelectedDate}
+          categories={categories}
+          handleCategoryChange={handleCategoryChange}
+          myMeetings={myMeetings}
+          otherMeetings={otherMeetings}
+          handleDragEnd_myMeetings={handleDragEnd_myMeetings}
+          handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
+          setDeletingMeeting={setDeletingMeeting}
+          setIsDeleteOpen={setIsDeleteOpen}
+        />
       </div>
 
       {/* 右側 FullCalendar */}
-      <div className="flex-1 backdrop-blur-md bg-white/60 shadow-lg rounded-2xl p-6 border border-white/30 overflow-hidden">
+      <div className="relative flex-1 backdrop-blur-md bg-white/60 shadow-lg rounded-2xl p-6 border border-white/30 overflow-hidden">
+        {/* 手機：打開抽屜用的浮動按鈕 */}
+        <button
+          onClick={() => setMobileSidebarOpen(true)}
+          className="fixed bottom-4 left-4 z-40 md:hidden rounded-full px-4 py-2 bg-blue-600 text-white shadow-lg"
+        >
+          查看我的會議
+        </button>
+
         <h2 className="text-xl font-bold mb-2">Google Calendar 行程月曆</h2>
 
         {status !== "行程取得成功" && (
           <button
             onClick={() => {
-              // window.location.href = `${API_BASE}/oauth2/authorization/google`;
               window.location.href = googleAuthUrl(window.location.href);
             }}
             className="bg-blue-600 text-white font-bold py-2 px-4 rounded-md hover:bg-blue-700 transition mb-4"
@@ -369,20 +410,17 @@ export default function GoogleCalendarClient({ initialData }) {
               center: "title",
               right: "customMonth,customWeek,customDay",
             }}
-            customButtons={{
-              customPrev: {
-                text: "<",
-                click: () => calendarRef.current.getApi().prev(),
-              },
-              customNext: {
-                text: ">",
-                click: () => calendarRef.current.getApi().next(),
-              },
-              customToday: {
-                text: "今天",
-                click: () => calendarRef.current.getApi().today(),
-              },
-              customMonth: {
+            titleFormat={{ month: "numeric", day: "numeric" }}
+            views={{
+              timeGridWeek: { titleFormat: { month: "numeric", day: "numeric" } }, // 8/31 – 9/6
+              timeGridDay:  { titleFormat: { month: "numeric", day: "numeric" } }, // 9/6
+              dayGridMonth: { titleFormat: { month: "numeric" } },    
+             }}
+              customButtons={{
+                customPrev: { text: "<", click: () => calendarRef.current.getApi().prev() },
+                customNext: { text: ">", click: () => calendarRef.current.getApi().next() },
+                customToday: { text: "今天", click: () => calendarRef.current.getApi().today() },
+                customMonth: {
                 text: "月",
                 click: () => calendarRef.current.getApi().changeView("dayGridMonth"),
               },
@@ -415,6 +453,32 @@ export default function GoogleCalendarClient({ initialData }) {
           />
         </div>
       </div>
+
+      {/* 手機：左欄抽屜 */}
+      {mobileSidebarOpen && (
+        <div className="md:hidden fixed inset-0 z-50">
+          <div
+            className="absolute inset-0 bg-black/55"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+          <div className="absolute left-0 top-0 h-full w-[85vw] glass-panel text-white p-4 overflow-y-auto">
+            <SidebarContent
+              isMobile
+              onClose={() => setMobileSidebarOpen(false)}
+              selectedDate={selectedDate}
+              setSelectedDate={setSelectedDate}
+              categories={categories}
+              handleCategoryChange={handleCategoryChange}
+              myMeetings={myMeetings}
+              otherMeetings={otherMeetings}
+              handleDragEnd_myMeetings={handleDragEnd_myMeetings}
+              handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
+              setDeletingMeeting={setDeletingMeeting}
+              setIsDeleteOpen={setIsDeleteOpen}
+            />
+          </div>
+        </div>
+      )}
 
       {/* 刪除會議 Modal */}
       {isDeleteOpen && deletingMeeting && (

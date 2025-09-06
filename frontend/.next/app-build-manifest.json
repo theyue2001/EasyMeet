@@ -20,6 +20,11 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/meetingtime/page.js"
+    ],
+    "/AiSchedulingPage/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/AiSchedulingPage/page.js"
     ]
   }
 }
