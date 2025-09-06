@@ -13,6 +13,16 @@ body{
   position: relative;
   background-color: #f0f0f0;
   color: black;
+
+  /* Dark mode styles */
+  .dark input,
+  .dark select,
+  .dark textarea {
+    color-scheme: light;
+    background-color: #ffffff !important;
+    color: #111827;           /* tailwind gray-900 */
+    border-color: #d1d5db;
+  }
   
   .fc-button.fc-customDay-button,
   .fc-button.fc-customWeek-button,
