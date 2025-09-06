@@ -11,6 +11,11 @@
       "static/chunks/main-app.js",
       "static/chunks/app/page.js"
     ],
+    "/CreateMeetingPage/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/CreateMeetingPage/page.js"
+    ],
     "/meetingtime/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",

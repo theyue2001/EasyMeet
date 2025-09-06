@@ -1000,6 +1000,140 @@ video {
     filter: brightness(1.05) contrast(1.05);
   }
 }
+.toggle {
+  border: var(--border) solid currentColor;
+  color: var(--input-color);
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+     -moz-appearance: none;
+          appearance: none;
+  place-content: center;
+  vertical-align: middle;
+  webkit-user-select: none;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+  grid-template-columns: 0fr 1fr 1fr;
+  --radius-selector-max: calc(
+    var(--radius-selector) + var(--radius-selector) + var(--radius-selector)
+  );
+  border-radius: calc( var(--radius-selector) + min(var(--toggle-p), var(--radius-selector-max)) + min(var(--border), var(--radius-selector-max)) );
+  padding: var(--toggle-p);
+  box-shadow: 0 1px color-mix(in oklab, currentColor calc(var(--depth) * 10%), #0000) inset;
+  transition: color 0.3s, grid-template-columns 0.2s;
+  --input-color: color-mix(in oklab, var(--color-base-content) 50%, #0000);
+  --toggle-p: calc(var(--size) * 0.125);
+  --size: calc(var(--size-selector, 0.25rem) * 6);
+  width: calc((var(--size) * 2) - (var(--border) + var(--toggle-p)) * 2);
+  height: var(--size);
+}
+.toggle > * {
+  z-index: 1;
+  grid-column: span 1 / span 1;
+  grid-column-start: 2;
+  grid-row-start: 1;
+  height: 100%;
+  cursor: pointer;
+  -webkit-appearance: none;
+     -moz-appearance: none;
+          appearance: none;
+  background-color: transparent;
+  padding: calc(0.25rem * 0.5);
+  transition: opacity 0.2s, rotate 0.4s;
+  border: none;
+}
+.toggle > *:focus {
+  --tw-outline-style: none;
+  outline-style: none;
+}
+@media (forced-colors: active) {
+
+  .toggle > *:focus {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+}
+.toggle > *:nth-child(2) {
+  color: var(--color-base-100);
+  rotate: 0deg;
+}
+.toggle > *:nth-child(3) {
+  color: var(--color-base-100);
+  opacity: 0%;
+  rotate: -15deg;
+}
+.toggle:has(:checked) > :nth-child(2) {
+  opacity: 0%;
+  rotate: 15deg;
+}
+.toggle:has(:checked) > :nth-child(3) {
+  opacity: 100%;
+  rotate: 0deg;
+}
+.toggle:before {
+  position: relative;
+  inset-inline-start: calc(0.25rem * 0);
+  grid-column-start: 2;
+  grid-row-start: 1;
+  aspect-ratio: 1 / 1;
+  height: 100%;
+  border-radius: var(--radius-selector);
+  background-color: currentColor;
+  translate: 0;
+  --tw-content: "";
+  content: var(--tw-content);
+  transition: background-color 0.1s, translate 0.2s, inset-inline-start 0.2s;
+  box-shadow: 0 -1px oklch(0% 0 0 / calc(var(--depth) * 0.1)) inset, 0 8px 0 -4px oklch(100% 0 0 / calc(var(--depth) * 0.1)) inset, 0 1px color-mix(in oklab, currentColor calc(var(--depth) * 10%), #0000);
+  background-size: auto, calc(var(--noise) * 100%);
+  background-image: none, var(--fx-noise);
+}
+@media (forced-colors: active) {
+
+  .toggle:before {
+    outline-style: var(--tw-outline-style);
+    outline-width: 1px;
+    outline-offset: calc(1px * -1);
+  }
+}
+@media print {
+
+  .toggle:before {
+    outline: 0.25rem solid;
+    outline-offset: -1rem;
+  }
+}
+.toggle:focus-visible, .toggle:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.toggle:checked, .toggle[aria-checked="true"], .toggle:has(> input:checked) {
+  grid-template-columns: 1fr 1fr 0fr;
+  background-color: var(--color-base-100);
+  --input-color: var(--color-base-content);
+}
+.toggle:checked:before, .toggle[aria-checked="true"]:before, .toggle:has(> input:checked):before {
+  background-color: currentColor;
+}
+@starting-style {
+
+  .toggle:checked:before, .toggle[aria-checked="true"]:before, .toggle:has(> input:checked):before {
+    opacity: 0;
+  }
+}
+.toggle:indeterminate {
+  grid-template-columns: 0.5fr 1fr 0.5fr;
+}
+.toggle:disabled {
+  cursor: not-allowed;
+  opacity: 30%;
+}
+.toggle:disabled:before {
+  background-color: transparent;
+  border: var(--border) solid currentColor;
+}
 .steps .step {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
@@ -2070,9 +2204,8 @@ video {
   --join-ee: var(--radius-field);
 }
 
-
 body{
-  /* background-image: url('/images/calendar-bg.jpg'); */
+  /* 你的原本樣式 */
   overflow-x: hidden;
   font-family: Arial, Helvetica, sans-serif;
   margin: 0;
@@ -2081,187 +2214,139 @@ body{
   position: relative;
   background-color: #f0f0f0;
   color: black;
-  
-  .fc-button.fc-customDay-button,
-  .fc-button.fc-customWeek-button,
-  .fc-button.fc-customMonth-button,
-  .fc-button.fc-customPrev-button,
-  .fc-button.fc-customNext-button,
-  .fc-button.fc-customToday-button {
-    --tw-border-opacity: 1;
-    border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
-  }
-  
-  .fc-button.fc-customDay-button,
-  .fc-button.fc-customWeek-button,
-  .fc-button.fc-customMonth-button,
-  .fc-button.fc-customPrev-button,
-  .fc-button.fc-customNext-button,
-  .fc-button.fc-customToday-button {
-    --tw-bg-opacity: 1;
-    background-color: rgb(37 99 235 / var(--tw-bg-opacity, 1));
-  }
-  
-  .fc-button.fc-customDay-button,
-  .fc-button.fc-customWeek-button,
-  .fc-button.fc-customMonth-button,
-  .fc-button.fc-customPrev-button,
-  .fc-button.fc-customNext-button,
-  .fc-button.fc-customToday-button {
-    --tw-text-opacity: 1;
-    color: rgb(255 255 255 / var(--tw-text-opacity, 1));
-  }
-  
-  .fc-button.fc-customDay-button:hover,
-  .fc-button.fc-customWeek-button:hover,
-  .fc-button.fc-customMonth-button:hover,
-  .fc-button.fc-customPrev-button:hover,
-  .fc-button.fc-customNext-button:hover,
-  .fc-button.fc-customToday-button:hover {
-    --tw-border-opacity: 1;
-    border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
-  }
-  
-  .fc-button.fc-customDay-button:hover,
-  .fc-button.fc-customWeek-button:hover,
-  .fc-button.fc-customMonth-button:hover,
-  .fc-button.fc-customPrev-button:hover,
-  .fc-button.fc-customNext-button:hover,
-  .fc-button.fc-customToday-button:hover {
-    --tw-bg-opacity: 1;
-    background-color: rgb(219 234 254 / var(--tw-bg-opacity, 1));
-  }
-  
-  .fc-button.fc-customDay-button:hover,
-  .fc-button.fc-customWeek-button:hover,
-  .fc-button.fc-customMonth-button:hover,
-  .fc-button.fc-customPrev-button:hover,
-  .fc-button.fc-customNext-button:hover,
-  .fc-button.fc-customToday-button:hover {
-    --tw-text-opacity: 1;
-    color: rgb(37 99 235 / var(--tw-text-opacity, 1));
-  }
 }
 
+/* ✅ 深色模式下也保持「淺色輸入框」 */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color-scheme: light !important;   /* 取消瀏覽器深色皮膚 */
+  background-color: #ffffff !important;
+  color: #111827 !important;        /* gray-900 */
+  border-color: #d1d5db !important; /* gray-300 */
+}
 
+/* ✅ 針對 date/time 這些更固執的原生控制再加一層保險 */
+html.dark input[type="date"],
+html.dark input[type="time"],
+html.dark input[type="datetime-local"],
+html.dark input[type="month"],
+html.dark input[type="number"],
+html.dark input[type="email"],
+html.dark input[type="text"] {
+  background-color: #ffffff !important;
+}
+
+/* （可選）避免日曆小圖示被反相 */
+html.dark input::-webkit-calendar-picker-indicator {
+  filter: none !important;
+}
+
+/* 這段也不要放在 body 裡 */
+.fc-button.fc-customDay-button,
+.fc-button.fc-customWeek-button,
+.fc-button.fc-customMonth-button,
+.fc-button.fc-customPrev-button,
+.fc-button.fc-customNext-button,
+.fc-button.fc-customToday-button {
+  --tw-border-opacity: 1;
+  border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
+  --tw-bg-opacity: 1;
+  background-color: rgb(37 99 235 / var(--tw-bg-opacity, 1));
+  --tw-text-opacity: 1;
+  color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+}
+.fc-button.fc-customDay-button:hover,
+.fc-button.fc-customWeek-button:hover,
+.fc-button.fc-customMonth-button:hover,
+.fc-button.fc-customPrev-button:hover,
+.fc-button.fc-customNext-button:hover,
+.fc-button.fc-customToday-button:hover {
+  --tw-border-opacity: 1;
+  border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
+  --tw-bg-opacity: 1;
+  background-color: rgb(219 234 254 / var(--tw-bg-opacity, 1));
+  --tw-text-opacity: 1;
+  color: rgb(37 99 235 / var(--tw-text-opacity, 1));
+}
 .hover\:bg-blue-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(219 234 254 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-blue-400:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(96 165 250 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-blue-600:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(37 99 235 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-blue-700:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(29 78 216 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-gray-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(243 244 246 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-green-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(220 252 231 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-white:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
 }
-
-
 .hover\:bg-white\/10:hover {
   background-color: rgb(255 255 255 / 0.1);
 }
-
-
 .hover\:text-black:hover {
   --tw-text-opacity: 1;
   color: rgb(0 0 0 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:text-blue-500:hover {
   --tw-text-opacity: 1;
   color: rgb(59 130 246 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:text-blue-600:hover {
   --tw-text-opacity: 1;
   color: rgb(37 99 235 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:text-red-500:hover {
   --tw-text-opacity: 1;
   color: rgb(239 68 68 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:text-red-700:hover {
   --tw-text-opacity: 1;
   color: rgb(185 28 28 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:text-white:hover {
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
 }
-
-
 .hover\:underline:hover {
   text-decoration-line: underline;
 }
-
-
 .focus\:outline-none:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
-
-
 .focus\:ring-2:focus {
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
-
-
 .focus\:ring-white\/40:focus {
   --tw-ring-color: rgb(255 255 255 / 0.4);
 }
-
-
 .active\:scale-95:active {
   --tw-scale-x: .95;
   --tw-scale-y: .95;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
-
-
 .disabled\:opacity-50:disabled {
   opacity: 0.5;
 }
-
-
 @media (min-width: 640px) {
 
   .sm\:w-auto {
@@ -2291,8 +2376,6 @@ body{
     line-height: 1.75rem;
   }
 }
-
-
 @media (min-width: 768px) {
 
   .md\:mx-8 {
@@ -2336,3 +2419,4 @@ body{
     line-height: 1.75rem;
   }
 }
+

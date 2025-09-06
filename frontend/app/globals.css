@@ -2,9 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-
 body{
-  /* background-image: url('/images/calendar-bg.jpg'); */
+  /* 你的原本樣式 */
   overflow-x: hidden;
   font-family: Arial, Helvetica, sans-serif;
   margin: 0;
@@ -13,23 +12,40 @@ body{
   position: relative;
   background-color: #f0f0f0;
   color: black;
+}
 
-  /* Dark mode styles */
-  .dark input,
-  .dark select,
-  .dark textarea {
-    color-scheme: light;
-    background-color: #ffffff !important;
-    color: #111827;           /* tailwind gray-900 */
-    border-color: #d1d5db;
-  }
-  
-  .fc-button.fc-customDay-button,
-  .fc-button.fc-customWeek-button,
-  .fc-button.fc-customMonth-button,
-  .fc-button.fc-customPrev-button,
-  .fc-button.fc-customNext-button,
-  .fc-button.fc-customToday-button {
-    @apply text-white bg-blue-600 border-white hover:bg-blue-100 hover:border-white hover:text-blue-600;
-  }
+/* ✅ 深色模式下也保持「淺色輸入框」 */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color-scheme: light !important;   /* 取消瀏覽器深色皮膚 */
+  background-color: #ffffff !important;
+  color: #111827 !important;        /* gray-900 */
+  border-color: #d1d5db !important; /* gray-300 */
+}
+
+/* ✅ 針對 date/time 這些更固執的原生控制再加一層保險 */
+html.dark input[type="date"],
+html.dark input[type="time"],
+html.dark input[type="datetime-local"],
+html.dark input[type="month"],
+html.dark input[type="number"],
+html.dark input[type="email"],
+html.dark input[type="text"] {
+  background-color: #ffffff !important;
+}
+
+/* （可選）避免日曆小圖示被反相 */
+html.dark input::-webkit-calendar-picker-indicator {
+  filter: none !important;
+}
+
+/* 這段也不要放在 body 裡 */
+.fc-button.fc-customDay-button,
+.fc-button.fc-customWeek-button,
+.fc-button.fc-customMonth-button,
+.fc-button.fc-customPrev-button,
+.fc-button.fc-customNext-button,
+.fc-button.fc-customToday-button {
+  @apply text-white bg-blue-600 border-white hover:bg-blue-100 hover:border-white hover:text-blue-600;
 }
