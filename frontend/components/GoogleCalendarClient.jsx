@@ -77,16 +77,14 @@ function SidebarContent({
   setIsDeleteOpen,
   isMobile = false,
   onClose,
+  containerClass, 
 }) {
   return (
     <div
-      className={`${
-        isMobile
-          // 👉 手機抽屜：更實心的毛玻璃 + 降低背景亮度 + 白字
-          ? "glass-panel bg-white/15 backdrop-brightness-75 text-white"
-          // 👉 桌機左欄：維持原本樣式
-          : "backdrop-blur-md bg-white/20"
-      } rounded-2xl p-6`}
+      className={
+        containerClass ??
+        `${isMobile ? "glass-panel text-white" : "backdrop-blur-md bg-white/60"} rounded-2xl p-6`
+      }
     >
       <div className="flex items-center justify-between mb-4">
         <h2 className={`text-lg font-bold ${isMobile ? "text-white" : "text-black"}`}>日曆</h2>
@@ -456,29 +454,40 @@ export default function GoogleCalendarClient({ initialData }) {
 
       {/* 手機：左欄抽屜 */}
       {mobileSidebarOpen && (
-        <div className="md:hidden fixed inset-0 z-50">
-          <div
-            className="absolute inset-0 bg-black/55"
-            onClick={() => setMobileSidebarOpen(false)}
-          />
-          <div className="absolute left-0 top-0 h-full w-[85vw] glass-panel text-white p-4 overflow-y-auto">
-            <SidebarContent
-              isMobile
-              onClose={() => setMobileSidebarOpen(false)}
-              selectedDate={selectedDate}
-              setSelectedDate={setSelectedDate}
-              categories={categories}
-              handleCategoryChange={handleCategoryChange}
-              myMeetings={myMeetings}
-              otherMeetings={otherMeetings}
-              handleDragEnd_myMeetings={handleDragEnd_myMeetings}
-              handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
-              setDeletingMeeting={setDeletingMeeting}
-              setIsDeleteOpen={setIsDeleteOpen}
-            />
-          </div>
-        </div>
-      )}
+      <div
+    className="fixed inset-0 flex items-center justify-center z-50 md:hidden"
+    onClick={() => setMobileSidebarOpen(false)}
+  >
+    {/* 遮罩：和登入視窗一致 */}
+    <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
+
+    {/* 置中卡片：和登入視窗一致 */}
+    <div
+     className="relative z-50 w-[320px] p-6 rounded-[20px]
+                 bg-white/5 backdrop-blur-[10px]
+                 border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)]
+                 ring-1 ring-white/10 text-white"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <SidebarContent
+      isMobile
+        onClose={() => setMobileSidebarOpen(false)}
+        selectedDate={selectedDate}
+        setSelectedDate={setSelectedDate}
+        categories={categories}
+        handleCategoryChange={handleCategoryChange}
+        myMeetings={myMeetings}
+        otherMeetings={otherMeetings}
+        handleDragEnd_myMeetings={handleDragEnd_myMeetings}
+        handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
+        setDeletingMeeting={setDeletingMeeting}
+        setIsDeleteOpen={setIsDeleteOpen}
+        containerClass="p-0 bg-transparent border-0 ring-0 shadow-none text-inherit"
+      />
+    </div>
+  </div>
+    )}
+
 
       {/* 刪除會議 Modal */}
       {isDeleteOpen && deletingMeeting && (
