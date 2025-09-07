@@ -39,34 +39,29 @@ public class AuthController {
 
     private static final Set<String> ALLOWED_HOST_SUFFIXES = Set.of(
             "localhost", "127.0.0.1", "onrender.com"
-            // 未來有自訂網域再加進來，例如 "example.com"
     );
 
-    // ✅ 新增：先種 redirect_uri 再導到 OAuth2 入口
+    // ✅ 先種 redirect_uri → 再 302 到 OAuth 入口
     @GetMapping("/login/google")
     public void loginGoogle(@RequestParam(value = "redirect_uri", required = false) String redirectUri,
                             HttpServletRequest request,
                             HttpServletResponse response) throws java.io.IOException {
 
         String finalRedirect = safeRedirectOrDefault(redirectUri, frontendUrl);
-
         boolean isProd = request.getServerName().endsWith("onrender.com");
 
-        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(
+        // ✅ host-only；本機 Lax / 正式 None+Secure；一律 path="/"
+        ResponseCookie cookie = ResponseCookie.from(
                         "redirect_uri",
                         URLEncoder.encode(finalRedirect, StandardCharsets.UTF_8))
+                .httpOnly(true)
+                .secure(isProd)
+                .sameSite(isProd ? "None" : "Lax")
                 .path("/")
-                .maxAge(600)        // 10 分鐘
-                .httpOnly(true);
+                .maxAge(600)
+                .build();
+        response.addHeader("Set-Cookie", cookie.toString());
 
-        if (isProd) {
-            builder.sameSite("None").secure(true).domain(".onrender.com");
-        } else {
-            // 本機：不能用 None；也不能設 Secure/Domain
-            builder.sameSite("Lax").secure(false);
-        }
-
-        response.addHeader("Set-Cookie", builder.build().toString());
         response.sendRedirect("/oauth2/authorization/google");
     }
 
@@ -102,7 +97,6 @@ public class AuthController {
 
             String token = JwtUtil.generateToken(claims);
 
-            // 統一用分流方法設定 Cookie（避免重覆 Set-Cookie）
             addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
 
             response.put("success", true);
@@ -157,36 +151,30 @@ public class AuthController {
         return String.valueOf((int) ((Math.random() * 900000) + 100000)); // 6 位數
     }
 
-    // 分流設定 JWT Cookie（本機 / 正式）
+    // 分流設定 JWT Cookie（本機 / 正式）— host-only + path="/"
     private void addJwtCookie(HttpServletRequest req, HttpServletResponse res, String value, long maxAgeSeconds) {
         boolean isProd = req.getServerName().endsWith("onrender.com");
-        ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from("jwt", value == null ? "" : value)
+        ResponseCookie cookie = ResponseCookie.from("jwt", value == null ? "" : value)
                 .httpOnly(true)
+                .secure(isProd)
+                .sameSite(isProd ? "None" : "Lax")
                 .path("/")
-                .maxAge(maxAgeSeconds);
-
-        if (isProd) {
-            cookie.sameSite("None").secure(true).domain(".onrender.com");
-        } else {
-            cookie.sameSite("Lax").secure(false);
-        }
-        res.addHeader("Set-Cookie", cookie.build().toString());
+                .maxAge(maxAgeSeconds)
+                .build();
+        res.addHeader("Set-Cookie", cookie.toString());
     }
 
-    // 分流清除 Cookie（本機 / 正式）
+    // 分流清除 Cookie（本機 / 正式）— host-only + path="/"
     private void clearCookie(HttpServletRequest req, HttpServletResponse res, String name) {
         boolean isProd = req.getServerName().endsWith("onrender.com");
-        ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from(name, "")
+        ResponseCookie cookie = ResponseCookie.from(name, "")
                 .httpOnly(true)
+                .secure(isProd)
+                .sameSite(isProd ? "None" : "Lax")
                 .path("/")
-                .maxAge(0);
-
-        if (isProd) {
-            cookie.sameSite("None").secure(true).domain(".onrender.com");
-        } else {
-            cookie.sameSite("Lax").secure(false);
-        }
-        res.addHeader("Set-Cookie", cookie.build().toString());
+                .maxAge(0)
+                .build();
+        res.addHeader("Set-Cookie", cookie.toString());
     }
 
     private String safeRedirectOrDefault(String candidate, String fallback) {

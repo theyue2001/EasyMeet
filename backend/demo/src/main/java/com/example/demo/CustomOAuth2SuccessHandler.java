@@ -60,18 +60,15 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
 
         boolean isProd = request.getServerName().endsWith("onrender.com");
 
-        // 種 JWT cookie（分流）
-        ResponseCookie.ResponseCookieBuilder jwtCookie = ResponseCookie.from("jwt", jwtToken)
-                .path("/")
+        // ✅ 只送一次 Set-Cookie；本機 Lax / 正式 None+Secure；一律 path="/"; 不設定 domain（host-only）
+        ResponseCookie jwt = ResponseCookie.from("jwt", jwtToken)
                 .httpOnly(true)
-                .maxAge(24 * 60 * 60);
-
-        if (isProd) {
-            jwtCookie.sameSite("None").secure(true).domain(".onrender.com");
-        } else {
-            jwtCookie.sameSite("Lax").secure(false);
-        }
-        response.addHeader("Set-Cookie", jwtCookie.build().toString());
+                .secure(isProd)
+                .sameSite(isProd ? "None" : "Lax")
+                .path("/")
+                .maxAge(24 * 60 * 60)
+                .build();
+        response.addHeader("Set-Cookie", jwt.toString());
 
         // 讀取 redirect_uri（預設回首頁）
         String redirectUrl = frontendUrl;
@@ -84,17 +81,15 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
             }
         }
 
-        // 清掉 redirect_uri（分流）
-        ResponseCookie.ResponseCookieBuilder clear = ResponseCookie.from("redirect_uri", "")
+        // ✅ 清掉 redirect_uri（同樣 host-only）
+        ResponseCookie clearRedirect = ResponseCookie.from("redirect_uri", "")
+                .httpOnly(true)
+                .secure(isProd)
+                .sameSite(isProd ? "None" : "Lax")
                 .path("/")
-                .maxAge(0);
-
-        if (isProd) {
-            clear.sameSite("None").secure(true).domain(".onrender.com");
-        } else {
-            clear.sameSite("Lax").secure(false);
-        }
-        response.addHeader("Set-Cookie", clear.build().toString());
+                .maxAge(0)
+                .build();
+        response.addHeader("Set-Cookie", clearRedirect.toString());
 
         response.sendRedirect(redirectUrl);
     }
