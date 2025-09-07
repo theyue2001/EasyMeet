@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ✅ 背景圖：放 public/images/bg.png */
+html, body { min-height: 100%; }
+
 body{
   /* 你的原本樣式 */
   overflow-x: hidden;
@@ -10,8 +13,17 @@ body{
   padding: 0;
   width: 100%;
   position: relative;
-  background-color: #f0f0f0;
   color: black;
+
+  /* ✅ 做法 A：全域背景圖 */
+  background-image: url('/images/bg.png'); /* public 根目錄寫法 */
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed; /* 不要視差就刪這行 */
+
+  /* 圖片尚未載入時的底色 */
+  background-color: #f0f0f0;
 }
 
 /* ✅ 深色模式下也保持「淺色輸入框」 */
@@ -40,7 +52,7 @@ html.dark input::-webkit-calendar-picker-indicator {
   filter: none !important;
 }
 
-/* 這段也不要放在 body 裡 */
+/* FullCalendar 樣式 */
 .fc-button.fc-customDay-button,
 .fc-button.fc-customWeek-button,
 .fc-button.fc-customMonth-button,
@@ -49,6 +61,7 @@ html.dark input::-webkit-calendar-picker-indicator {
 .fc-button.fc-customToday-button {
   @apply text-white bg-blue-600 border-white hover:bg-blue-100 hover:border-white hover:text-blue-600;
 }
+
 .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
   flex: 1 1 auto !important;
   display: flex;
@@ -82,6 +95,7 @@ html.dark input::-webkit-calendar-picker-indicator {
     font-size: 11px !important;
   }
 }
+
 @layer utilities {
   /* 共用毛玻璃樣式 = 登入彈窗的配方 */
   .glass-panel {

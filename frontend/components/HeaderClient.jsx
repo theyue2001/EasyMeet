@@ -125,14 +125,10 @@ export default function Header({ initialUser }) {
                     </div>
                     <div className="flex flex-col space-y-2">
                       <button
-                        onClick={() =>
-                          // (window.location.href =
-                          //   'http://localhost:8080/oauth2/authorization/google?prompt=select_account&include_granted_scopes=false')
-                          (window.location.href = googleAuthUrl(window.location.href, {
-                            prompt: 'select_account',
-                            include_granted_scopes: 'false'
-                          }))
-                        }
+                        onClick={() => {
+                          const redirect = encodeURIComponent(window.location.href);
+                          window.location.href = `${API_BASE}/api/auth/login/google?redirect_uri=${redirect}`;
+                        }}
                         className="text-white bg-blue-600 w-full border rounded-lg py-2 hover:bg-blue-400 transition"
                       >
                         切換帳號
@@ -231,18 +227,9 @@ export default function Header({ initialUser }) {
             <div className="w-full mb-4 text-center">
               <button
                 onClick={() => {
-                    const currentUrl = window.location.href;
-
-                    // 設定一個 cookie，存放登入前頁面
-                    // document.cookie =
-                    //   "redirect_uri=" + encodeURIComponent(currentUrl) + "; path=/";
-
-                    // 直接呼叫 Spring Boot 的 Google 登入入口
-                    // window.location.href =
-                    //   "http://localhost:8080/oauth2/authorization/google";
-                    // window.location.href = apiUrl("/oauth2/authorization/google");
-                    window.location.href = googleAuthUrl(currentUrl);
-                }}
+                    const redirect = encodeURIComponent(window.location.href);
+                      window.location.href = `${API_BASE}/api/auth/login/google?redirect_uri=${redirect}`;
+                    }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >
                 <div className="flex flex-col items-center leading-tight">

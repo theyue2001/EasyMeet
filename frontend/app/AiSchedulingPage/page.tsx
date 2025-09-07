@@ -15,10 +15,6 @@ export const metadata = {
 export default function AiSchedulingPage() {
   return (
     <>
-      <div
-        className="fixed inset-0 -z-10 bg-cover bg-center"
-        style={{ backgroundImage: 'url(/images/bg.png)' }}
-      />
         <Intro>
           <HeaderSSR />
           <AiSpline />

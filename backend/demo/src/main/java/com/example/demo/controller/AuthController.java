@@ -1,76 +1,91 @@
-//這個 AuthController 控制器的整體目標是：
-//讓前端使用者「用 email 登入」，不需要密碼，而是用「一次性驗證碼」的方式。
-
 package com.example.demo.controller;
 
+import com.example.demo.Services.EmailService;
+import com.example.demo.Util.JwtUtil;
 import com.example.demo.dto.EmailRequestDTO;
 import com.example.demo.dto.VerifyRequestDTO;
-
-//👉 匯入 @Autowired 功能，它能幫我們自動產生 EmailService 的物件。
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
-
-//👉 匯入處理 HTTP 請求用的註解，如 @PostMapping, @RequestBody 等等。
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
-
-import com.example.demo.Services.EmailService;
-//👉 匯入 JwtUtil 類別，產生與解碼 JWT token 用的。
-import com.example.demo.Util.JwtUtil;
-
-//👉 匯入一種丟出錯誤（例如帳號驗證錯誤）用的例外類型。
 import org.springframework.web.server.ResponseStatusException;
 
-//匯入 HttpStatus，它定義了所有常見的 HTTP 狀態碼
-//（例如 200 OK、401 Unauthorized、404 Not Found…），讓你在回應時不需要寫死數字，而是用語意化的表示方式。
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseCookie;
-
-//儲存驗證碼
-import java.util.Map;
-import java.util.HashMap;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.http.ResponseEntity;
 
-//👉 負責處理「登入驗證」的 REST API 控制器，回傳 JSON。
 @RestController
-//👉 所有 API 路徑都會以 /api/auth 開頭。
-@RequestMapping("/api/auth" )
-//👉 允許跨網域請求（CORS），任何前端網域都能呼叫這些 API。
+@RequestMapping("/api/auth")
 @CrossOrigin(
-  origins = {
-    "http://localhost:3000",
-    "https://easymeet-frontend.onrender.com"
-  },
-  allowCredentials = "true"
+        origins = {
+                "http://localhost:3000",
+                "https://easymeet-frontend.onrender.com"
+        },
+        allowCredentials = "true"
 )
 public class AuthController {
 
-    //👉 自動注入 EmailService。
     @Autowired
     private EmailService emailService;
 
-    // 👉 建立一個「記憶體中的字典」，把 email 當作 key、驗證碼當作 value 暫存。存在 verificationCodes（⚠️ 重開 server 就會清空。）
     private final Map<String, String> verificationCodes = new ConcurrentHashMap<>();
 
+    @Value("${app.frontend.url:http://localhost:3000}")
+    private String frontendUrl;
 
-    //✅ API1：傳送驗證碼
-    @PostMapping("/send-code")
-    public void sendCode(@RequestBody EmailRequestDTO request) {
-        //👉 從 JSON 裡取出 email 字串。
-        String email = request.getEmail();
-        //👉 呼叫下面的函式產生一組隨機六位數。
-        String code = generateCode(); // 產生 6 位驗證碼
-        emailService.sendVerificationCode(email, code); // 用 EmailService 把驗證碼寄出
-        verificationCodes.put(email, code); // 把 email 和 code 存到 Map 裡，待會驗證時用
+    private static final Set<String> ALLOWED_HOST_SUFFIXES = Set.of(
+            "localhost", "127.0.0.1", "onrender.com"
+            // 未來有自訂網域再加進來，例如 "example.com"
+    );
+
+    // ✅ 新增：先種 redirect_uri 再導到 OAuth2 入口
+    @GetMapping("/login/google")
+    public void loginGoogle(@RequestParam(value = "redirect_uri", required = false) String redirectUri,
+                            HttpServletRequest request,
+                            HttpServletResponse response) throws java.io.IOException {
+
+        String finalRedirect = safeRedirectOrDefault(redirectUri, frontendUrl);
+
+        boolean isProd = request.getServerName().endsWith("onrender.com");
+
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(
+                        "redirect_uri",
+                        URLEncoder.encode(finalRedirect, StandardCharsets.UTF_8))
+                .path("/")
+                .maxAge(600)        // 10 分鐘
+                .httpOnly(true);
+
+        if (isProd) {
+            builder.sameSite("None").secure(true).domain(".onrender.com");
+        } else {
+            // 本機：不能用 None；也不能設 Secure/Domain
+            builder.sameSite("Lax").secure(false);
+        }
+
+        response.addHeader("Set-Cookie", builder.build().toString());
+        response.sendRedirect("/oauth2/authorization/google");
     }
 
-
-      //✅ API2：「驗證使用者輸入的驗證碼」並「發送 JWT token 作為登入憑證」
-    @PostMapping("/verify-code")
-    public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO request,
-                                        HttpServletResponse httpResponse) {
+    // ✅ API1：寄送驗證碼
+    @PostMapping("/send-code")
+    public void sendCode(@RequestBody EmailRequestDTO request) {
         String email = request.getEmail();
-        String inputCode = request.getCode();
+        String code = generateCode();
+        emailService.sendVerificationCode(email, code);
+        verificationCodes.put(email, code);
+    }
+
+    // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）
+    @PostMapping("/verify-code")
+    public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO requestDto,
+                                          HttpServletRequest request,
+                                          HttpServletResponse httpResponse) {
+        String email = requestDto.getEmail();
+        String inputCode = requestDto.getCode();
         String storedCode = verificationCodes.get(email);
 
         Map<String, Object> response = new HashMap<>();
@@ -80,28 +95,16 @@ public class AuthController {
 
             Map<String, Object> claims = new HashMap<>();
             claims.put("email", email);
-            String encodedEmail = java.net.URLEncoder.encode(email, java.nio.charset.StandardCharsets.UTF_8);
+            String encodedEmail = URLEncoder.encode(email, StandardCharsets.UTF_8);
             claims.put("picture", "https://api.dicebear.com/6.x/initials/svg?seed=" + encodedEmail);
             claims.put("name", email.split("@")[0]);
             claims.put("isGoogleUser", email.endsWith("@gmail.com"));
 
             String token = JwtUtil.generateToken(claims);
 
-            // Cookie cookie = new Cookie("jwt", token);
-            // cookie.setHttpOnly(true);
-            // cookie.setSecure(true); // production 建議 true
-            // cookie.setPath("/");
-            // cookie.setMaxAge(24 * 60 * 60);
-            // httpResponse.addCookie(cookie);
-            ResponseCookie cookie = ResponseCookie.from("jwt", token)
-                    .httpOnly(true)
-                    .secure(true)
-                    .sameSite("None")
-                    .path("/")
-                    .maxAge(24 * 60 * 60)
-                    .build();
-            addJwtCookie(httpResponse, token, 24 * 60 * 60);
-            httpResponse.addHeader("Set-Cookie", cookie.toString());
+            // 統一用分流方法設定 Cookie（避免重覆 Set-Cookie）
+            addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
+
             response.put("success", true);
             response.put("user", claims);
             return response;
@@ -112,23 +115,17 @@ public class AuthController {
         return response;
     }
 
-
-
-    //✅ API3：查看使用者資訊
-    //✅ 前端送來一個 token，這邊會解碼，並回傳該用戶的基本資料。
+    // ✅ API3：讀取使用者資訊（支援 Cookie 或 Authorization Bearer）
     @GetMapping("/user-info")
     public Map<String, Object> getUserInfo(
-            @CookieValue(value = "jwt", required = false) String jwtCookie,  // ① 多讀 cookie
-            @RequestHeader(value = "Authorization", required = false) String authHeader) { // ② header 也保留
+            @CookieValue(value = "jwt", required = false) String jwtCookie,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
 
         String token = null;
 
-        // ③ 先檢查 Authorization header
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
-        }
-        // ④ 如果 header 沒有，就退而求其次，從 cookie 拿
-        else if (jwtCookie != null) {
+        } else if (jwtCookie != null) {
             token = jwtCookie;
         }
 
@@ -147,33 +144,61 @@ public class AuthController {
         return userInfo;
     }
 
-   @PostMapping("/logout")
-   public ResponseEntity<Void> logout(HttpServletResponse response) {
-       // [改] 用 ResponseCookie，鏡像 SameSite=None; Secure; Path=/; HttpOnly
-       addJwtCookie(response, null, 0); // Max-Age=0 → 立即過期
-       // [可選] 如果有用到 JSESSIONID，也一併清掉（同樣鏡像屬性）
-       ResponseCookie js = ResponseCookie.from("JSESSIONID", "")
-               .httpOnly(true).secure(true).sameSite("None").path("/").maxAge(0)
-               .build();
-       response.addHeader("Set-Cookie", js.toString());
-       return ResponseEntity.noContent().build();
-   }
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        clearCookie(request, response, "jwt");
+        clearCookie(request, response, "JSESSIONID");
+        return ResponseEntity.noContent().build();
+    }
 
-    //驗證碼產生器
+    // ===== Helpers =====
+
     private String generateCode() {
-        return String.valueOf((int)((Math.random() * 900000) + 100000)); // 產生 6 位數
+        return String.valueOf((int) ((Math.random() * 900000) + 100000)); // 6 位數
     }
 
-    // [加] 產生鏡像屬性的 Set-Cookie（SameSite=None; Secure; HttpOnly; Path=/）
-    private void addJwtCookie(HttpServletResponse res, String value, long maxAgeSeconds) {
-        ResponseCookie cookie = ResponseCookie.from("jwt", value == null ? "" : value)
+    // 分流設定 JWT Cookie（本機 / 正式）
+    private void addJwtCookie(HttpServletRequest req, HttpServletResponse res, String value, long maxAgeSeconds) {
+        boolean isProd = req.getServerName().endsWith("onrender.com");
+        ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from("jwt", value == null ? "" : value)
                 .httpOnly(true)
-                .secure(true)
-                .sameSite("None")
                 .path("/")
-                .maxAge(maxAgeSeconds)
-                .build();
-        res.addHeader("Set-Cookie", cookie.toString());
+                .maxAge(maxAgeSeconds);
+
+        if (isProd) {
+            cookie.sameSite("None").secure(true).domain(".onrender.com");
+        } else {
+            cookie.sameSite("Lax").secure(false);
+        }
+        res.addHeader("Set-Cookie", cookie.build().toString());
     }
 
+    // 分流清除 Cookie（本機 / 正式）
+    private void clearCookie(HttpServletRequest req, HttpServletResponse res, String name) {
+        boolean isProd = req.getServerName().endsWith("onrender.com");
+        ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from(name, "")
+                .httpOnly(true)
+                .path("/")
+                .maxAge(0);
+
+        if (isProd) {
+            cookie.sameSite("None").secure(true).domain(".onrender.com");
+        } else {
+            cookie.sameSite("Lax").secure(false);
+        }
+        res.addHeader("Set-Cookie", cookie.build().toString());
+    }
+
+    private String safeRedirectOrDefault(String candidate, String fallback) {
+        if (candidate == null || candidate.isBlank()) return fallback;
+        try {
+            URI uri = URI.create(candidate);
+            String host = uri.getHost();
+            if (host == null) return fallback;
+            boolean ok = ALLOWED_HOST_SUFFIXES.stream().anyMatch(host::endsWith);
+            return ok ? candidate : fallback;
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
 }

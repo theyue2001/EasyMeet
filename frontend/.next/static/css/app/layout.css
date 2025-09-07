@@ -2275,6 +2275,9 @@ video {
   backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);
 }
 
+/* ✅ 背景圖：放 public/images/bg.png */
+html, body { min-height: 100%; }
+
 body{
   /* 你的原本樣式 */
   overflow-x: hidden;
@@ -2283,8 +2286,17 @@ body{
   padding: 0;
   width: 100%;
   position: relative;
-  background-color: #f0f0f0;
   color: black;
+
+  /* ✅ 做法 A：全域背景圖 */
+  background-image: url('/images/bg.png'); /* public 根目錄寫法 */
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed; /* 不要視差就刪這行 */
+
+  /* 圖片尚未載入時的底色 */
+  background-color: #f0f0f0;
 }
 
 /* ✅ 深色模式下也保持「淺色輸入框」 */
@@ -2313,7 +2325,7 @@ html.dark input::-webkit-calendar-picker-indicator {
   filter: none !important;
 }
 
-/* 這段也不要放在 body 裡 */
+/* FullCalendar 樣式 */
 .fc-button.fc-customDay-button,
 .fc-button.fc-customWeek-button,
 .fc-button.fc-customMonth-button,
@@ -2340,6 +2352,7 @@ html.dark input::-webkit-calendar-picker-indicator {
   --tw-text-opacity: 1;
   color: rgb(37 99 235 / var(--tw-text-opacity, 1));
 }
+
 .fc .fc-header-toolbar .fc-toolbar-chunk:nth-child(2) {
   flex: 1 1 auto !important;
   display: flex;
@@ -2373,84 +2386,105 @@ html.dark input::-webkit-calendar-picker-indicator {
     font-size: 11px !important;
   }
 }
+
 .hover\:bg-blue-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(219 234 254 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-blue-400:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(96 165 250 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-blue-600:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(37 99 235 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-blue-700:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(29 78 216 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-gray-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(243 244 246 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-green-100:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(220 252 231 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-white:hover {
   --tw-bg-opacity: 1;
   background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
 }
+
 .hover\:bg-white\/10:hover {
   background-color: rgb(255 255 255 / 0.1);
 }
+
 .hover\:text-black:hover {
   --tw-text-opacity: 1;
   color: rgb(0 0 0 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-blue-500:hover {
   --tw-text-opacity: 1;
   color: rgb(59 130 246 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-blue-600:hover {
   --tw-text-opacity: 1;
   color: rgb(37 99 235 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-red-500:hover {
   --tw-text-opacity: 1;
   color: rgb(239 68 68 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-red-700:hover {
   --tw-text-opacity: 1;
   color: rgb(185 28 28 / var(--tw-text-opacity, 1));
 }
+
 .hover\:text-white:hover {
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
 }
+
 .hover\:underline:hover {
   text-decoration-line: underline;
 }
+
 .focus\:outline-none:focus {
   outline: 2px solid transparent;
   outline-offset: 2px;
 }
+
 .focus\:ring-2:focus {
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
+
 .focus\:ring-white\/40:focus {
   --tw-ring-color: rgb(255 255 255 / 0.4);
 }
+
 .active\:scale-95:active {
   --tw-scale-x: .95;
   --tw-scale-y: .95;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
+
 .disabled\:opacity-50:disabled {
   opacity: 0.5;
 }
+
 @media (min-width: 640px) {
 
   .sm\:px-6 {
@@ -2458,6 +2492,7 @@ html.dark input::-webkit-calendar-picker-indicator {
     padding-right: 1.5rem;
   }
 }
+
 @media (min-width: 768px) {
 
   .md\:mx-8 {
@@ -2509,6 +2544,7 @@ html.dark input::-webkit-calendar-picker-indicator {
     line-height: 2.25rem;
   }
 }
+
 @media (min-width: 1024px) {
 
   .lg\:px-10 {
@@ -2516,3 +2552,4 @@ html.dark input::-webkit-calendar-picker-indicator {
     padding-right: 2.5rem;
   }
 }
+

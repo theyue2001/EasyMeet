@@ -1,119 +1,113 @@
-//🔐驗證 JWT Token 是否有效，決定請求是否可以通過。
-//💡如果合法，會將使用者資訊設定進 Spring Security 的「安全上下文（SecurityContextHolder）」中。
-//🚫如果沒有帶 Token 或 Token 非法，就阻擋請求，回傳 401 錯誤。
-
+// src/main/java/com/example/demo/JwtFilter.java
 package com.example.demo;
 
-//➡ 匯入與 Servlet 有關的類別，用來處理 HTTP 請求和回應
 import com.example.demo.Util.JwtUtil;
-
-// 引入 Servlet API 相關的類別來處理 HTTP 請求與回應。
-import jakarta.servlet.FilterChain;//表示過濾器的鏈，允許將請求傳遞到下一個過濾器
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest; //表示用戶的 HTTP 請求
-import jakarta.servlet.http.HttpServletResponse; //表示伺服器回應
-
-//➡ Spring Security 相關的類別來代表使用者的身份與授權資訊。
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;//表示已驗證的使用者憑證
-import org.springframework.security.core.context.SecurityContextHolder;// 用來設定當前執行緒的使用者資訊（Security Context）
-import org.springframework.security.core.userdetails.User;//Spring 提供的內建 UserDetails 實作
-import org.springframework.stereotype.Component;
-
-//Spring 提供的抽象類別，保證 每個請求只執行一次 filter
-import org.springframework.web.filter.OncePerRequestFilter;
-//處理輸入輸出例外
-import java.io.IOException;
-import java.util.*;
-
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.Map;
 
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    // ✅ 登入前放行（不需驗證 JWT 的 API）
-    private static final Set<String> EXCLUDE_PATHS = Set.of(
-            "/api/auth/send-code",
-            "/api/auth/verify-code",
-            "/oauth2/authorization/google",
-            "/login/oauth2/code/google",
-            "/api/zoom/meetings"
-    );
+    // 這些路徑「不做」JWT 檢查，避免把登入流程擋掉
+    private static final String[] SKIP_PATH_PREFIXES = new String[] {
+            "/api/auth/login/google", // 準備登入：種 redirect_uri 再導到 OAuth
+            "/oauth2/",               // Spring Security OAuth2 端點
+            "/login/oauth2/",         // OAuth2 callback
+            "/api/auth/send-code",    // Email 送驗證碼
+            "/api/auth/verify-code",  // Email 驗證
+            "/error",                 // 錯誤頁
+            "/favicon.ico"            // 小圖示
+            // 視需要可再加：/actuator/、/health 等
+    };
 
-    // 覆寫 doFilterInternal() 方法：這是 OncePerRequestFilter 的核心方法，每次請求都會執行這裡的邏輯
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        // ✅ 新增：放行 CORS 預檢（OPTIONS）
+        // 1) 放行 CORS 預檢
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        //取得這次請求的路徑 URI
-        String path = request.getRequestURI();
-
-        //如果目前路徑是白名單之一，就不檢查 JWT，直接放行到下一層 filter 或 controller
-        if (EXCLUDE_PATHS.contains(path)) {
+        // 2) 白名單路徑直接放行
+        String path = request.getServletPath(); // 比 request.getRequestURI() 更適合做匹配
+        if (shouldSkip(path)) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // 處理帶有 JWT 的情況
-        //String header = request.getHeader("Authorization");
-        String token = extractJwtFromRequest(request);
-        System.out.println("🔍 Extracted JWT: " + token);
+        // 3) 嘗試從 Header 或 Cookie 解析 JWT
+        String token = resolveToken(request);
 
-        if (token != null) {
-            try {
-                // ➡ 驗證 JWT 並擷取內容
-                Map<String, Object> claims = JwtUtil.parseToken(token);
-                String email = (String) claims.get("email");
-
-                // ➡ 建立 Spring Security 的驗證資訊
-                User principal = new User(email, "", Collections.emptyList());
-                UsernamePasswordAuthenticationToken authToken =
-                        new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
-
-                // ➡ 放入 SecurityContextHolder（安全上下文）
-                request.setAttribute("claims", claims);
-                SecurityContextHolder.getContext().setAuthentication(authToken);
-
-            } catch (Exception e) {
-                // 🚫 Token 非法，回傳 401
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
-            }
-        } else {
-            // 🚫 未帶 Token，回傳 401
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        // 3a) 沒帶 token：不要在這裡 401，交給後續 Security 規則決定
+        if (!StringUtils.hasText(token)) {
+            filterChain.doFilter(request, response);
             return;
         }
 
-        // ✅ 通過驗證，繼續處理請求
-        filterChain.doFilter(request, response);
+        try {
+            // 4) 驗證並解析 claims
+            Map<String, Object> claims = JwtUtil.parseToken(token);
+            String email = (String) claims.get("email");
+
+            // 5) 建立 Authentication 並放進 Security Context
+            User principal = new User(email, "", Collections.emptyList());
+            UsernamePasswordAuthenticationToken auth =
+                    new UsernamePasswordAuthenticationToken(principal, null, Collections.emptyList());
+            // 可選：把 claims 放到 request attributes，後面 controller 若要取用會方便
+            request.setAttribute("claims", claims);
+            SecurityContextHolder.getContext().setAuthentication(auth);
+
+            // 6) 繼續過濾鏈
+            filterChain.doFilter(request, response);
+
+        } catch (Exception e) {
+            // 有帶 token 但非法 → 清上下文並回 401
+            SecurityContextHolder.clearContext();
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        }
     }
 
-    /**
-     * ✅ 嘗試從 Header 或 Cookie 中取得 JWT
-     */
-    private String extractJwtFromRequest(HttpServletRequest request) {
-        // 先從 Header 嘗試讀取
+    private boolean shouldSkip(String path) {
+        if (path == null) return false;
+        for (String prefix : SKIP_PATH_PREFIXES) {
+            if (path.equals(prefix) || path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String resolveToken(HttpServletRequest request) {
+        // Authorization: Bearer xxx
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
+        if (StringUtils.hasText(header) && header.startsWith("Bearer ")) {
             return header.substring(7);
         }
-
-        // 再從 Cookie 嘗試讀取
-        if (request.getCookies() != null) {
-            for (Cookie cookie : request.getCookies()) {
-                if ("jwt".equals(cookie.getName())) {
-                    return cookie.getValue();
+        // Cookie: jwt=xxx
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie c : cookies) {
+                if ("jwt".equals(c.getName())) {
+                    return c.getValue();
                 }
             }
         }
-
         return null;
     }
 }
