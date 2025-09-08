@@ -13,7 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.example.demo.InvitationRequest;
+import com.example.demo.dto.InvitationRequestDTO;
 import com.example.demo.Services.EmailService;
 
 import java.time.LocalDate;
@@ -59,7 +59,7 @@ public class CreateMeetingController {
     }
 
     @PostMapping("/invite")
-    public void sendMeetingInvitations(@RequestBody InvitationRequest request) {
+    public void sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
         for (String email : request.getEmails()) {
             String link = "https://easymeet-frontend.onrender.com/" + request.getMeetingCode();
             emailService.sendMeetingInvitation(email, link, request.getMeetingTitle());

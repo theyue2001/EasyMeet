@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.example.demo.Services.EmailService;
+import com.example.demo.Services.OneTimeCodeService;
 import com.example.demo.Util.JwtUtil;
 import com.example.demo.dto.EmailRequestDTO;
 import com.example.demo.dto.VerifyRequestDTO;
@@ -31,6 +32,8 @@ public class AuthController {
 
     @Autowired
     private EmailService emailService;
+    @Autowired
+    private OneTimeCodeService codeService;  // 新增：用於一次性 code 兌換
 
     private final Map<String, String> verificationCodes = new ConcurrentHashMap<>();
 
@@ -188,5 +191,15 @@ public class AuthController {
         } catch (Exception e) {
             return fallback;
         }
+    }
+
+     // ✅ 新增：一次性 code 兌換 JWT（給前端 /auth/callback 使用）
+    @GetMapping("/exchange")
+    public ResponseEntity<?> exchange(@RequestParam("code") String code) {
+        String jwt = codeService.consume(code); // 用過即刪，60 秒有效
+        if (jwt == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "invalid_or_expired_code"));
+        }
+        return ResponseEntity.ok(Map.of("jwt", jwt));
     }
 }

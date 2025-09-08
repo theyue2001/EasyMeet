@@ -1,6 +1,6 @@
-package com.example.demo;
+package com.example.demo.dto;
 
-public class InvitationRequest {
+public class InvitationRequestDTO {
     private String[] emails;
     private String meetingCode;
     private String meetingTitle;

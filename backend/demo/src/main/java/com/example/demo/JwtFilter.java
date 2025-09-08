@@ -28,6 +28,7 @@ public class JwtFilter extends OncePerRequestFilter {
             "/login/oauth2/",         // OAuth2 callback
             "/api/auth/send-code",    // Email 送驗證碼
             "/api/auth/verify-code",  // Email 驗證
+            "/api/auth/exchange",   // ✅ 建議加入：完全略過 JWT 檢查
             "/error",                 // 錯誤頁
             "/favicon.ico"            // 小圖示
             // 視需要可再加：/actuator/、/health 等

@@ -15,11 +15,12 @@ export default function Header({ initialUser }) {
     if (user) return;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/auth/user-info`, {
-          method: "GET",
-          credentials: "include", 
-          cache: 'no-store',
-        });
+        // const res = await fetch(`${API_BASE}/api/auth/user-info`, {
+        //   method: "GET",
+        //   credentials: "include", 
+        //   cache: 'no-store',
+        // });
+        const res = await fetch('/api/me', { cache: 'no-store' });
         if (res.ok) setUser(await res.json());
       } catch (e) {
         console.error('取使用者失敗', e);
@@ -47,13 +48,12 @@ export default function Header({ initialUser }) {
   // 登出
   const handleLogout = async () => {
     try {
-      // await fetch('http://localhost:8080/api/auth/logout', {
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      // await api.post("/api/auth/logout");
+      // await fetch(`${API_BASE}/api/auth/logout`, {
+      //   method: 'POST',
+      //   credentials: 'include',
+      //   cache: 'no-store',
+      // });
+      await fetch('/api/logout', { method: 'POST' });
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {

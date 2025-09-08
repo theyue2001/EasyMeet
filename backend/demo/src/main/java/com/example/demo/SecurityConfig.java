@@ -86,6 +86,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/auth/send-code",
                     "/api/auth/verify-code",
+                    "/api/auth/exchange",      // 新增：一次性 code 兌換 JWT
                     "/api/meetings/**",
                     "/api/zoom/**",
                     "/api/auth/logout",
