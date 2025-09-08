@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 
-const BACKEND = process.env.NEXT_PUBLIC_API_BASE?.trim() || 'http://localhost:8080';
+function getBackendBase() {
+  const raw =
+    process.env.BACKEND_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_BASE ||
+    'http://localhost:8080';
+  return typeof raw === 'string' ? raw.replace(/\/+$/, '') : 'http://localhost:8080';
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -11,10 +17,15 @@ export async function GET(req: Request) {
   if (!code) return redirectTo(next);
 
   try {
-    const r = await fetch(`${BACKEND}/api/auth/exchange?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
-    if (!r.ok) return redirectTo(`/?auth_error=exchange_${r.status}`);
+    const BACKEND = getBackendBase();
 
-    const data: any = await r.json().catch(() => ({}));
+    const exch = await fetch(
+      `${BACKEND}/api/auth/exchange?code=${encodeURIComponent(code)}`,
+      { cache: 'no-store' }
+    );
+    if (!exch.ok) return redirectTo(`/?auth_error=exchange_${exch.status}`);
+
+    const data: any = await exch.json().catch(() => ({}));
     const jwt = data?.jwt;
     if (!jwt) return redirectTo('/?auth_error=no_jwt');
 

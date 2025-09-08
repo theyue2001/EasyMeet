@@ -1,13 +1,19 @@
-// app/api/logout/route.ts
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
+function getBackendBase() {
+  const raw =
+    process.env.BACKEND_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_BASE ||
+    'http://localhost:8080';
+  return typeof raw === 'string' ? raw.replace(/\/+$/, '') : 'http://localhost:8080';
+}
+
 export async function POST() {
   try {
-    // 讀請求裡的 jwt（清除前先讀）
     const jwt = (await cookies()).get('jwt')?.value ?? null;
 
-    // 1) 一定先把「前端網域」Cookie 清掉（這是登出的關鍵）
+    // 先清前端 Cookie（一定成功）
     const res = NextResponse.json({ ok: true });
     res.cookies.set('jwt', '', {
       httpOnly: true,
@@ -17,19 +23,16 @@ export async function POST() {
       maxAge: 0,
     });
 
-    // 2) （選擇性）通知後端登出；失敗也不要影響回應
-    const backend = (process.env.NEXT_PUBLIC_API_BASE || '').trim();
-    if (jwt && backend.startsWith('http')) {
+    // 通知後端（best-effort）
+    if (jwt) {
+      const backend = getBackendBase();
       fetch(`${backend}/api/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${jwt}` },
       }).catch(() => {});
     }
-
     return res;
   } catch (err) {
-    console.error('[api/logout] error:', err);
-    // 就算這裡出錯，也回 200，避免前端看到 500
     const res = NextResponse.json({ ok: false });
     res.cookies.set('jwt', '', {
       httpOnly: true,
