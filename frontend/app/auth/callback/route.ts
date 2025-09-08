@@ -1,3 +1,4 @@
+// app/auth/callback/route.ts
 import { NextResponse } from 'next/server';
 
 function getBackendBase() {
@@ -8,24 +9,31 @@ function getBackendBase() {
   return typeof raw === 'string' ? raw.replace(/\/+$/, '') : 'http://localhost:8080';
 }
 
+function getFrontendBase(fallbackOrigin: string) {
+  const raw =
+    process.env.FRONTEND_BASE_URL ||            // ← 雲端必填
+    process.env.NEXT_PUBLIC_FRONTEND_BASE ||    // （可選）
+    fallbackOrigin || 'http://localhost:3000';
+  return typeof raw === 'string' ? raw.replace(/\/+$/, '') : 'http://localhost:3000';
+}
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
   const next = url.searchParams.get('next') || '/';
-  const redirectTo = (path: string) => NextResponse.redirect(new URL(path, url.origin));
+
+  // 不再用 url.origin，改用顯式前端網域
+  const FE_BASE = getFrontendBase(url.origin);
+  const redirectTo = (path: string) => NextResponse.redirect(new URL(path, FE_BASE));
 
   if (!code) return redirectTo(next);
 
   try {
     const BACKEND = getBackendBase();
+    const r = await fetch(`${BACKEND}/api/auth/exchange?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+    if (!r.ok) return redirectTo(`/?auth_error=exchange_${r.status}`);
 
-    const exch = await fetch(
-      `${BACKEND}/api/auth/exchange?code=${encodeURIComponent(code)}`,
-      { cache: 'no-store' }
-    );
-    if (!exch.ok) return redirectTo(`/?auth_error=exchange_${exch.status}`);
-
-    const data: any = await exch.json().catch(() => ({}));
+    const data: any = await r.json().catch(() => ({}));
     const jwt = data?.jwt;
     if (!jwt) return redirectTo('/?auth_error=no_jwt');
 
