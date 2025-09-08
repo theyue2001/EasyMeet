@@ -19,7 +19,6 @@ export default function VerifyCodeForm({ email }) {
       const res = await fetch(`${API_BASE}/api/auth/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // 允許 cookie
         body: JSON.stringify({ email, code }),
       });
 
@@ -27,6 +26,8 @@ export default function VerifyCodeForm({ email }) {
         setError('驗證碼錯誤，請重試');
         return;
       }
+      const data = await res.json();
+      if (data.token) localStorage.setItem('jwt', data.token);
       router.push('/');
     } catch {
       setError('驗證碼錯誤，請重試');

@@ -43,11 +43,12 @@ export default function CreateMeetingClient() {
       //const email = localStorage.getItem("email");
 
       // const res = await fetch('http://localhost:8080/api/meetings', {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
       const res = await fetch(`${API_BASE}/api/meetings`, {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           title,
@@ -65,10 +66,9 @@ export default function CreateMeetingClient() {
 
       await fetch(`${API_BASE}/api/meetings/invite`, {
         method: 'POST',
-        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-        //   'Authorization': `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           meetingCode: data.code,

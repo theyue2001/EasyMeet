@@ -4,7 +4,6 @@ package com.example.demo;
 import com.example.demo.Util.JwtUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,7 +50,7 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 3) 嘗試從 Header 或 Cookie 解析 JWT
+        // 3) 嘗試從 Authorization Header 解析 JWT
         String token = resolveToken(request);
 
         // 3a) 沒帶 token：不要在這裡 401，交給後續 Security 規則決定
@@ -94,19 +93,9 @@ public class JwtFilter extends OncePerRequestFilter {
     }
 
     private String resolveToken(HttpServletRequest request) {
-        // Authorization: Bearer xxx
         String header = request.getHeader("Authorization");
         if (StringUtils.hasText(header) && header.startsWith("Bearer ")) {
             return header.substring(7);
-        }
-        // Cookie: jwt=xxx
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie c : cookies) {
-                if ("jwt".equals(c.getName())) {
-                    return c.getValue();
-                }
-            }
         }
         return null;
     }

@@ -24,10 +24,11 @@ export default function Meeting({ code, initialMeetingData }) {
   // 載入統計資料
   const loadStatistics = () => {
     // fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
     fetch(`${API_BASE}/api/meetings/${code}/slot-stats`, {
       method: 'GET',
-      credentials: 'include',
-    }, [loadStatistics])
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then(res => res.json())
       .then(data => {
         setSlotCounts(data);
@@ -44,9 +45,10 @@ export default function Meeting({ code, initialMeetingData }) {
   // 獲取時間間格資訊
   useEffect(() => {
     // fetch(`http://localhost:8080/api/meetings/${code}`, {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
     fetch(`${API_BASE}/api/meetings/${code}`, {
       method: 'GET',
-      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     .then(res => res.json())
     .then(data => {
@@ -94,10 +96,13 @@ export default function Meeting({ code, initialMeetingData }) {
 
   const handleSubmit = () => {
     // fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
     fetch(`${API_BASE}/api/meetings/${code}/selections`, {
       method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ selectedSlots })
     })
       .then(res => {
@@ -348,18 +353,19 @@ export default function Meeting({ code, initialMeetingData }) {
                         let meetLink = null;
 
                         if (selectedPlatform === "Google Meet") {
-                          // 呼叫後端建立 Google Calendar 事件
-                          // const calendarRes = await fetch("http://localhost:8080/api/calendar/events", {
-                          const calendarRes = await fetch(`${API_BASE}/api/calendar/events`, {  
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                          const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
+                          const calendarRes = await fetch(`${API_BASE}/api/calendar/events`, {
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                            },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
-                              emails: clickedSlot.users
-                            })
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, 'minute').toISOString(),
+                              emails: clickedSlot.users,
+                            }),
                           });
 
                           if (!calendarRes.ok) {
@@ -371,19 +377,20 @@ export default function Meeting({ code, initialMeetingData }) {
                         }
 
                          if (selectedPlatform === "Zoom") {
-                          // 呼叫後端建立 Zoom 會議
-                          // const zoomRes = await fetch("http://localhost:8080/api/zoom/meetings", {
+                          const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
                           const zoomRes = await fetch(`${API_BASE}/api/zoom/meetings`, {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                            },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, 'minute').toISOString(),
                               emails: clickedSlot.users,
-                              invitedEmails: clickedSlot.users
-                            })
+                              invitedEmails: clickedSlot.users,
+                            }),
                           });
 
                           if (!zoomRes.ok) {
@@ -395,18 +402,19 @@ export default function Meeting({ code, initialMeetingData }) {
                         }
 
                         if (selectedPlatform === "Microsoft Teams") {
-                          // const teamsRes = await fetch("http://localhost:8080/api/teams/meetings", {
+                          const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
                           const teamsRes = await fetch(`${API_BASE}/api/teams/meetings`, {
-                            method: "POST",
-                            credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                            },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              end: dayjs(clickedSlot.slot).add(meetingData.interval, 'minute').toISOString(),
                               emails: clickedSlot.users,
-                              //accessToken: msAccessToken  // Microsoft 登入後拿到的 OAuth token
-                            })
+                            }),
                           });
 
                           if (!teamsRes.ok) {
@@ -417,20 +425,23 @@ export default function Meeting({ code, initialMeetingData }) {
                           meetLink = teamsData.joinUrl;
                         }
                         // 再呼叫通知 API
+                        const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
                         await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
-                          method: "POST",
-                          credentials: "include",
-                          headers: { "Content-Type": "application/json" },
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                          },
                           body: JSON.stringify({
-                            host: selectedHosts.join(", "),
+                            host: selectedHosts.join(', '),
                             emails: clickedSlot.users,
                             meetingCode: code,
                             meetingTitle: meetingData.title,
                             platform: selectedPlatform,
                             startTime: clickedSlot.displayTime,
-                            endTime: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").format("HH:mm"),
-                            meetLink: meetLink
-                          })
+                            endTime: dayjs(clickedSlot.slot).add(meetingData.interval, 'minute').format('HH:mm'),
+                            meetLink: meetLink,
+                          }),
                         });
 
                         alert("通知已發送！");

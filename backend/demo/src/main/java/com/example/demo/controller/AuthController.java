@@ -74,11 +74,9 @@ public class AuthController {
         verificationCodes.put(email, code);
     }
 
-    // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）
+    // ✅ API2：驗證碼登入，簽發 JWT 並在 JSON 中回傳
     @PostMapping("/verify-code")
-    public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO requestDto,
-                                          HttpServletRequest request,
-                                          HttpServletResponse httpResponse) {
+    public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO requestDto) {
         String email = requestDto.getEmail();
         String inputCode = requestDto.getCode();
         String storedCode = verificationCodes.get(email);
@@ -97,10 +95,9 @@ public class AuthController {
 
             String token = JwtUtil.generateToken(claims);
 
-            addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
-
             response.put("success", true);
             response.put("user", claims);
+            response.put("token", token);
             return response;
         }
 
@@ -109,24 +106,16 @@ public class AuthController {
         return response;
     }
 
-    // ✅ API3：讀取使用者資訊（支援 Cookie 或 Authorization Bearer）
+    // ✅ API3：讀取使用者資訊（僅接受 Authorization Bearer）
     @GetMapping("/user-info")
     public Map<String, Object> getUserInfo(
-            @CookieValue(value = "jwt", required = false) String jwtCookie,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
 
-        String token = null;
-
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            token = authHeader.substring(7);
-        } else if (jwtCookie != null) {
-            token = jwtCookie;
-        }
-
-        if (token == null) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
         }
 
+        String token = authHeader.substring(7);
         Map<String, Object> claims = JwtUtil.parseToken(token);
 
         Map<String, Object> userInfo = new HashMap<>();
@@ -139,9 +128,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        clearCookie(request, response, "jwt");
-        clearCookie(request, response, "JSESSIONID");
+    public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().build();
     }
 
@@ -149,32 +136,6 @@ public class AuthController {
 
     private String generateCode() {
         return String.valueOf((int) ((Math.random() * 900000) + 100000)); // 6 位數
-    }
-
-    // 分流設定 JWT Cookie（本機 / 正式）— host-only + path="/"
-    private void addJwtCookie(HttpServletRequest req, HttpServletResponse res, String value, long maxAgeSeconds) {
-        boolean isProd = req.getServerName().endsWith("onrender.com");
-        ResponseCookie cookie = ResponseCookie.from("jwt", value == null ? "" : value)
-                .httpOnly(true)
-                .secure(isProd)
-                .sameSite(isProd ? "None" : "Lax")
-                .path("/")
-                .maxAge(maxAgeSeconds)
-                .build();
-        res.addHeader("Set-Cookie", cookie.toString());
-    }
-
-    // 分流清除 Cookie（本機 / 正式）— host-only + path="/"
-    private void clearCookie(HttpServletRequest req, HttpServletResponse res, String name) {
-        boolean isProd = req.getServerName().endsWith("onrender.com");
-        ResponseCookie cookie = ResponseCookie.from(name, "")
-                .httpOnly(true)
-                .secure(isProd)
-                .sameSite(isProd ? "None" : "Lax")
-                .path("/")
-                .maxAge(0)
-                .build();
-        res.addHeader("Set-Cookie", cookie.toString());
     }
 
     private String safeRedirectOrDefault(String candidate, String fallback) {

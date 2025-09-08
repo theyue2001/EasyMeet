@@ -200,7 +200,11 @@ export default function GoogleCalendarClient({ initialData }) {
   // 若 SSR 沒有 user → 瀏覽器端取得
   useEffect(() => {
     if (user) return;
-    fetch(`${API_BASE}/api/user-info`, { method: "GET", credentials: "include" })
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
+    fetch(`${API_BASE}/api/auth/user-info`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
       .then((res) => {
         if (res.status === 401) return null;
         if (!res.ok) throw new Error("取得使用者資訊失敗");
@@ -226,7 +230,8 @@ export default function GoogleCalendarClient({ initialData }) {
       return;
     }
 
-    fetch(`${API_BASE}/api/meetings/my`, { method: "GET", credentials: "include" })
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
+    fetch(`${API_BASE}/api/meetings/my`, { method: 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then((res) => {
         if (!res.ok) throw new Error("取得我的會議失敗");
         return res.json();
@@ -235,8 +240,8 @@ export default function GoogleCalendarClient({ initialData }) {
       .catch((err) => console.error(err));
 
     fetch(`${API_BASE}/api/meetings/participated`, {
-      method: "GET",
-      credentials: "include",
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((res) => {
         if (!res.ok) throw new Error("取得參加的會議失敗");
@@ -251,7 +256,8 @@ export default function GoogleCalendarClient({ initialData }) {
     if (!user) return;
 
     setStatus("正在取得行程...");
-    fetch(`${API_BASE}/api/calendar/events`, { method: "GET", credentials: "include" })
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
+    fetch(`${API_BASE}/api/calendar/events`, { method: 'GET', headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         console.log("行程 API 回應:", res.status, json);
@@ -512,9 +518,10 @@ export default function GoogleCalendarClient({ initialData }) {
             <div className="flex gap-2">
               <button
                 onClick={() => {
+                  const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
                   fetch(`${API_BASE}/api/meetings/${deletingMeeting.code}`, {
-                    method: "DELETE",
-                    credentials: "include",
+                    method: 'DELETE',
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
                   })
                     .then((res) => {
                       if (!res.ok) throw new Error("刪除會議失敗");
