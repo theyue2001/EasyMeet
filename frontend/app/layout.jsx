@@ -1,5 +1,4 @@
 import { GoogleOAuthProvider } from '@react-oauth/google'
-import Intro from '../components/Intro'
 import './globals.css'
 
 export default function RootLayout({ children }) {
@@ -50,7 +49,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <GoogleOAuthProvider clientId="660321228640-4icgpd4f8q2q0bd7fnhf8hmgd5ut9ub7.apps.googleusercontent.com">
-          <Intro>{children}</Intro>
+          {children}
         </GoogleOAuthProvider>
       </body>
     </html>
