@@ -29,14 +29,11 @@ function toQuery(params = {}) {
 async function request(path, { params, headers, body, ...rest } = {}) {
   const url = apiUrl(path) + toQuery(params);
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-
   const res = await fetch(url, {
     credentials: "include", // 需要帶 cookie/session 就留著
     headers: {
       // GET 不一定需要 Content-Type，放在這裡也不會出錯
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,

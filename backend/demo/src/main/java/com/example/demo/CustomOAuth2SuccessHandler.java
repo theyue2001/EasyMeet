@@ -69,7 +69,6 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
                 .maxAge(24 * 60 * 60)
                 .build();
         response.addHeader("Set-Cookie", jwt.toString());
-        response.setHeader("Authorization", "Bearer " + jwtToken);
 
         // 讀取 redirect_uri（預設回首頁）
         String redirectUrl = frontendUrl;
