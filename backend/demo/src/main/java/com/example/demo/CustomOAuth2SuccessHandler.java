@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -93,9 +92,6 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
                 .build();
         response.addHeader("Set-Cookie", clearRedirect.toString());
 
-        // response.sendRedirect(redirectUrl);
-        String encoded = URLEncoder.encode(jwtToken, StandardCharsets.UTF_8);
-        String join = redirectUrl.contains("?") ? "&" : "?";
-        response.sendRedirect(redirectUrl + join + "token=" + encoded);
+        response.sendRedirect(redirectUrl);
     }
 }
