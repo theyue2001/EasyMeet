@@ -32,6 +32,9 @@ public class AuthController {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private JwtUtil jwtUtil; // 🔴 注入 bean，之後一律用它
+
     private final Map<String, String> verificationCodes = new ConcurrentHashMap<>();
 
     @Value("${app.frontend.url:http://localhost:3000}")
@@ -75,7 +78,7 @@ public class AuthController {
     }
 
     // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）
-    @PostMapping("/verify-code")
+   @PostMapping("/verify-code")
     public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO requestDto,
                                           HttpServletRequest request,
                                           HttpServletResponse httpResponse) {
@@ -95,7 +98,8 @@ public class AuthController {
             claims.put("name", email.split("@")[0]);
             claims.put("isGoogleUser", email.endsWith("@gmail.com"));
 
-            String token = JwtUtil.generateToken(claims);
+            // 🔴 改成用 bean 產生
+            String token = jwtUtil.generateToken(claims);
 
             addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
 
@@ -110,32 +114,35 @@ public class AuthController {
     }
 
     // ✅ API3：讀取使用者資訊（支援 Cookie 或 Authorization Bearer）
-    @GetMapping("/user-info")
-    public Map<String, Object> getUserInfo(
+   @GetMapping("/user-info")
+    public ResponseEntity<Map<String, Object>> getUserInfo(
             @CookieValue(value = "jwt", required = false) String jwtCookie,
             @RequestHeader(value = "Authorization", required = false) String authHeader) {
 
         String token = null;
-
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
         } else if (jwtCookie != null) {
             token = jwtCookie;
         }
-
         if (token == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        Map<String, Object> claims = JwtUtil.parseToken(token);
+        try {
+            // 🔴 改成用 bean 解析
+            Map<String, Object> claims = jwtUtil.parseToken(token);
 
-        Map<String, Object> userInfo = new HashMap<>();
-        userInfo.put("email", claims.get("email"));
-        userInfo.put("picture", claims.get("picture"));
-        userInfo.put("name", claims.get("name"));
-        userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
-
-        return userInfo;
+            Map<String, Object> userInfo = new HashMap<>();
+            userInfo.put("email", claims.get("email"));
+            userInfo.put("picture", claims.get("picture"));
+            userInfo.put("name", claims.get("name"));
+            userInfo.put("isGoogleUser", claims.get("isGoogleUser"));
+            return ResponseEntity.ok(userInfo);
+        } catch (Exception e) {
+            // 解析失敗一律回 401，比 403 更合理
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
     }
 
     @PostMapping("/logout")
