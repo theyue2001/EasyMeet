@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 // import { apiUrl } from "../utils/config";
-import { API_BASE, googleAuthUrl } from "../utils/api";
+import { API_BASE, googleAuthUrl, api } from "../utils/api";
 
 export default function Header({ initialUser }) {
   const [user, setUser] = useState(initialUser);
@@ -12,20 +12,32 @@ export default function Header({ initialUser }) {
   const router = useRouter();
 
   useEffect(() => {
+    const url = new URL(window.location.href);
+    const t = url.searchParams.get('token');
+    if (t) {
+      localStorage.setItem('token', t);
+      url.searchParams.delete('token');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }, []);
+
+  useEffect(() => {
     if (user) return;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/auth/user-info`, {
-          method: "GET",
-          credentials: "include", 
-          cache: 'no-store',
-        });
-        if (res.ok) setUser(await res.json());
+        // const res = await fetch(`${API_BASE}/api/auth/user-info`, {
+        //   method: "GET",
+        //   credentials: "include", 
+        //   cache: 'no-store',
+        // });
+        // if (res.ok) setUser(await res.json());
+        const data = await api.get('/api/auth/user-info');
+        setUser(data);
       } catch (e) {
         console.error('取使用者失敗', e);
       }
     })();
-  }, []);
+  }, [user]);
 
   // 點擊外部關閉選單
   useEffect(() => {
@@ -47,16 +59,16 @@ export default function Header({ initialUser }) {
   // 登出
   const handleLogout = async () => {
     try {
-      // await fetch('http://localhost:8080/api/auth/logout', {
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      // await api.post("/api/auth/logout");
+      // await fetch(`${API_BASE}/api/auth/logout`, {
+      //   method: 'POST',
+      //   credentials: 'include',
+      //   cache: 'no-store',
+      // });
+      await api.post('/api/auth/logout');
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {
+      localStorage.removeItem('token');
       setUser(null);
       window.location.href = '/';
     }

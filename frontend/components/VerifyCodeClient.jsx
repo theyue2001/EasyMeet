@@ -15,7 +15,6 @@ export default function VerifyCodeForm({ email }) {
     }
 
     try {
-      // const res = await fetch('http://localhost:8080/api/auth/verify-code', {
       const res = await fetch(`${API_BASE}/api/auth/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -23,10 +22,13 @@ export default function VerifyCodeForm({ email }) {
         body: JSON.stringify({ email, code }),
       });
 
-      if (!res.ok) {
+      // if (!res.ok) {
+      const data = await res.json();
+      if (!res.ok || !data.success) {
         setError('驗證碼錯誤，請重試');
         return;
       }
+      if (data.token) localStorage.setItem('token', data.token);
       router.push('/');
     } catch {
       setError('驗證碼錯誤，請重試');
