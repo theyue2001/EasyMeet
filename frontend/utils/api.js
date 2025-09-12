@@ -31,11 +31,12 @@ async function request(path, { params, headers, body, ...rest } = {}) {
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
 
+  const method = (rest.method || 'GET').toUpperCase();
   const res = await fetch(url, {
-    credentials: "include", // 需要帶 cookie/session 就留著
+    credentials: "omit", // ✅ Bearer 不用 cookie
     headers: {
-      // GET 不一定需要 Content-Type，放在這裡也不會出錯
-      "Content-Type": "application/json",
+      // ✅ GET/HEAD 不要硬塞 Content-Type，避免多餘 preflight
+      ...((method !== 'GET' && method !== 'HEAD') ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
@@ -90,12 +91,10 @@ export const api = {
 };
 // 如果有設定 API_BASE_URL 就用它，否則預設用本地端後端 http://localhost:8080。避免部署時誤連到 localhost
 export const API_BASE =
-  // process.env.NEXT_PUBLIC_API_BASE ||     // <- 客戶端 (Header 中) 會用到
-  // process.env.BACKEND_BASE_URL ||         // <- 伺服端 route.ts 也能讀
-  // 'http://localhost:8080';                // 安全預設 (本機)
-  API_BASE_URL ||
-  process.env.BACKEND_BASE_URL || // 伺服端 route.ts 也能讀
-  'http://localhost:8080'; //` 安全預設 (本機)
+  process.env.NEXT_PUBLIC_API_BASE ||     // <- 客戶端 (Header 中) 會用到
+  process.env.BACKEND_BASE_URL ||         // <- 伺服端 route.ts 也能讀
+  'http://localhost:8080';                // 安全預設 (本機)
+
 
 export const googleAuthUrl = () => {
   return `${API_BASE}/oauth2/authorization/google`;

@@ -240,7 +240,7 @@ export default function Header({ initialUser }) {
               <button
                 onClick={() => {
                     const redirect = encodeURIComponent(window.location.href);
-                      window.location.href = `${API_BASE}/api/auth/login/google?redirect_uri=${redirect}`;
+                      window.location.href = `${googleAuthUrl()}?redirect_uri=${redirect}`;
                     }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >
