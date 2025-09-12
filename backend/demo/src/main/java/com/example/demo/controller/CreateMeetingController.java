@@ -61,7 +61,7 @@ public class CreateMeetingController {
     @PostMapping("/invite")
     public void sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
         for (String email : request.getEmails()) {
-            String link = "https://easymeet-frontend.onrender.com/" + request.getMeetingCode();
+            String link = "https://easymeet-frontend.onrender.com/meeting/" + request.getMeetingCode();
             emailService.sendMeetingInvitation(email, link, request.getMeetingTitle());
         }
     }
