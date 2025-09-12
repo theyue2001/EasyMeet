@@ -15,9 +15,11 @@ export default function Header({ initialUser }) {
     if (user) return;
     (async () => {
       try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
+        if (!token) return;
         const res = await fetch(`${API_BASE}/api/auth/user-info`, {
-          method: "GET",
-          credentials: "include", 
+          method: 'GET',
+          headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store',
         });
         if (res.ok) setUser(await res.json());
@@ -46,17 +48,17 @@ export default function Header({ initialUser }) {
 
   // 登出
   const handleLogout = async () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('jwt') : null;
     try {
-      // await fetch('http://localhost:8080/api/auth/logout', {
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: 'POST',
-        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         cache: 'no-store',
       });
-      // await api.post("/api/auth/logout");
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {
+      localStorage.removeItem('jwt');
       setUser(null);
       window.location.href = '/';
     }

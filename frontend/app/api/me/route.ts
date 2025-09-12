@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 
 function getBackendBase() {
   const raw =
@@ -9,13 +8,13 @@ function getBackendBase() {
   return typeof raw === 'string' ? raw.replace(/\/+$/, '') : 'http://localhost:8080';
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const BACKEND = getBackendBase();
-  const jwt = (await cookies()).get('jwt')?.value;
-  if (!jwt) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  const auth = req.headers.get('authorization');
+  if (!auth) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
 
   const r = await fetch(`${BACKEND}/api/auth/user-info`, {
-    headers: { Authorization: `Bearer ${jwt}` },
+    headers: { Authorization: auth },
     cache: 'no-store',
   });
   const data = await r.json().catch(() => ({}));
