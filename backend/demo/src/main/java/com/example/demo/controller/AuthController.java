@@ -25,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
                 "http://localhost:3000",
                 "https://easymeet-frontend.onrender.com"
         },
-        allowCredentials = "true"
+        allowCredentials = "true",
+        exposedHeaders = "Authorization"
 )
 public class AuthController {
 
@@ -98,9 +99,11 @@ public class AuthController {
             String token = JwtUtil.generateToken(claims);
 
             addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
+            httpResponse.setHeader("Authorization", "Bearer " + token);
 
             response.put("success", true);
             response.put("user", claims);
+            response.put("token", token);
             return response;
         }
 
