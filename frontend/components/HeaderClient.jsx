@@ -11,6 +11,7 @@ export default function Header({ initialUser }) {
   const menuRef = useRef(null);
   const router = useRouter();
 
+  // 1) 先處理 #token，並設定 authToken
   useEffect(() => {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
     let tokenInHash = null;
@@ -21,34 +22,30 @@ export default function Header({ initialUser }) {
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     }
-    const existing = sessionStorage.getItem('jwt');
-    setAuthToken(tokenInHash || existing || null);
+    const existing = typeof window !== 'undefined' ? sessionStorage.getItem('jwt') : null;
+    setAuthToken(tokenInHash || existing || null); // ⬅️ 到這裡才算初始化完成
   }, []);
 
-  // ⭐ 第二步：token 準備好後再打 /user-info（有 token 走 Bearer；沒 token 就只靠 cookie）
+  // 2) token 準備好再打 /user-info
   useEffect(() => {
-    if (user === undefined) return; // SSR 安全
+    if (authToken === undefined) return; // ⬅️ 等初始化完成
     (async () => {
       try {
         const headers = {};
         if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-
         const res = await fetch(`${API_BASE}/api/auth/user-info`, {
-          method: "GET",
-          credentials: "include",   // 保留：桌機/同站可用 cookie 時走 cookie
+          method: 'GET',
+          credentials: 'include',
           headers,
           cache: 'no-store',
         });
-        if (res.ok) {
-          setUser(await res.json());
-        } else if (res.status === 401) {
-          setUser(null);
-        }
+        if (res.ok) setUser(await res.json());
+        else if (res.status === 401) setUser(null);
       } catch (e) {
         console.error('取使用者失敗', e);
       }
     })();
-  }, [authToken]);
+  }, [authToken]); // 只在 token 初始化後（null 或字串）觸發
 
   // 點擊外部關閉選單
   useEffect(() => {
