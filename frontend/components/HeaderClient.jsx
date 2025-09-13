@@ -6,7 +6,7 @@ import { API_BASE, googleAuthUrl } from "../utils/api";
 export default function Header({ initialUser }) {
   const [user, setUser] = useState(initialUser);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [authToken, setAuthToken] = useState(null);
+  const [authToken, setAuthToken] = useState(undefined);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const menuRef = useRef(null);
   const router = useRouter();
