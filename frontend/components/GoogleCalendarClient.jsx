@@ -200,24 +200,14 @@ export default function GoogleCalendarClient({ initialData }) {
   // 若 SSR 沒有 user → 瀏覽器端取得
   useEffect(() => {
     if (user) return;
-    // fetch(`${API_BASE}/api/user-info`, { method: "GET", credentials: "include" })
     api.get('/api/auth/user-info')
-      .then((res) => {
-        if (res.status === 401) return null;
-        if (!res.ok) throw new Error("取得使用者資訊失敗");
-        return res.json();
-      })
       .then((data) => {
-        if (data) {
-          setUser(data);
-          setCategories((prev) =>
-            Object.keys(prev).length
-              ? prev
-              : { [data.name]: true, Tasks: true, 生日: true }
-          );
-        }
+        setUser(data);
+        setCategories((prev) =>
+          Object.keys(prev).length ? prev : { [data.name]: true, Tasks: true, 生日: true }
+        );
       })
-      .catch((err) => console.error(err));
+      .catch(() => setUser(null)); // 401 會被 request() throw
   }, [user]);
 
   // 有 user 後抓會議清單
@@ -226,27 +216,31 @@ export default function GoogleCalendarClient({ initialData }) {
       setStatus("請先登入，才可以取得行程");
       return;
     }
+      api.get('/api/meetings/my').then(setMyMeetings).catch(console.error);
+      api.get('/api/meetings/participated').then(setOtherMeetings).catch(console.error);
+    }, [user]);
 
-    // fetch(`${API_BASE}/api/meetings/my`, { method: "GET", credentials: "include" })
-    api.get('/api/meetings/my')
-      .then((res) => {
-        if (!res.ok) throw new Error("取得我的會議失敗");
-        return res.json();
-      })
-      .then((data) => setMyMeetings(data))
-      .catch((err) => console.error(err));
-
-    // fetch(`${API_BASE}/api/meetings/participated`, {
-    //   method: "GET",
-    //   credentials: "include",
-    // })
+   useEffect(() => {
+    if (!user) return;
+    setStatus("正在取得行程...");
     api.get('/api/calendar/events')
-      .then((res) => {
-        if (!res.ok) throw new Error("取得參加的會議失敗");
-        return res.json();
+      .then((json) => {
+        const items = json.data?.items || json.items || [];
+        const googleEvents = items.map((event) => ({
+          id: event.id,
+          title: event.summary || "（無標題）",
+          start: event.start?.dateTime || event.start?.date,
+          end: event.end?.dateTime || event.end?.date,
+          allDay: !event.start?.dateTime,
+          calendarName: event.organizer?.displayName || "未知類別",
+        }));
+        setEvents(googleEvents);
+        setStatus("行程取得成功");
       })
-      .then((data) => setOtherMeetings(data))
-      .catch((err) => console.error(err));
+      .catch((err) => {
+        console.error("取得行程失敗:", err);
+        setStatus("取得行程失敗，請確認權限或重新登入");
+      });
   }, [user]);
 
   // 有 user 後抓 Google Calendar 事件

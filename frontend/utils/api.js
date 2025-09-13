@@ -29,6 +29,11 @@ function toQuery(params = {}) {
 async function request(path, { params, headers, body, ...rest } = {}) {
   const url = apiUrl(path) + toQuery(params);
 
+  if (typeof window !== "undefined") {
+      const t = sessionStorage.getItem("jwt");
+      if (t) baseHeaders["Authorization"] = `Bearer ${t}`; // <<<<<< 關鍵
+    }
+
   const res = await fetch(url, {
     credentials: "include", // 需要帶 cookie/session 就留著
     headers: {
