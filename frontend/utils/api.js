@@ -1,52 +1,43 @@
-//從 ../utils/config 匯入兩個變數：
-// apiUrl：一個函式，通常用來把相對路徑轉成完整 API URL。
-// API_BASE_URL：環境變數設定的 API 主機位址（例如後端 server 的 domain）。
-import { apiUrl, API_BASE_URL } from "../utils/config";
+// utils/api.js
+import { apiUrl } from "../utils/config";
 
-// 以下函式把 JavaScript 物件轉換成網址的 query string（專門給 GET 請求用）
+// 組 query string
 function toQuery(params = {}) {
-
-  //建立一個 URLSearchParams 物件，專門用來組合 query string。
   const usp = new URLSearchParams();
-  //把傳入的 params（物件）轉成 key-value 陣列，逐一處理。
   Object.entries(params).forEach(([k, v]) => {
-    if (v === undefined || v === null) return;
-
-    //如果值是陣列，代表同一個 key 有多個值，就一個個 append 進去（例如 ?tag=a&tag=b）
+    if (v == null) return;
     if (Array.isArray(v)) v.forEach(i => usp.append(k, i));
-    else usp.set(k, String(v)); //否則就直接設成字串，例如 ?page=2
+    else usp.set(k, String(v));
   });
   const s = usp.toString();
   return s ? `?${s}` : "";
 }
 
-//定義一個 核心請求函式 request，所有 API 呼叫都會走這裡
-// path：API 路徑（例如 /users）。
-// params：要附加的 query 參數。
-// headers：額外的 HTTP 標頭。
-// body：要傳送的資料（POST/PUT 用）。
-// ...rest：其他 fetch 支援的選項。
-async function request(path, { params, headers, body, ...rest } = {}) {
+// 核心請求函式
+async function request(path, { params, headers = {}, body, ...rest } = {}) {
   const url = apiUrl(path) + toQuery(params);
 
+  // ⭐ 從 sessionStorage 取 JWT，帶成 Bearer
+  let token = null;
   if (typeof window !== "undefined") {
-      const t = sessionStorage.getItem("jwt");
-      if (t) baseHeaders["Authorization"] = `Bearer ${t}`; // <<<<<< 關鍵
-    }
+    try { token = sessionStorage.getItem("jwt"); } catch {}
+  }
+
+  // 只有有 body 才加 Content-Type，避免多餘的預檢
+  const outHeaders = {
+    ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    ...headers,                              // 讓呼叫端可覆寫
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
 
   const res = await fetch(url, {
-    credentials: "include", // 需要帶 cookie/session 就留著
-    headers: {
-      // GET 不一定需要 Content-Type，放在這裡也不會出錯
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    credentials: "include",                  // 同站情境時仍可用 cookie
+    headers: outHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    cache: "no-store",
     ...rest,
   });
 
-  // 非 2xx/3xx 視為錯誤 
-  // 嘗試從 response 取出錯誤訊息
   if (!res.ok) {
     let msg = "";
     try {
@@ -63,40 +54,30 @@ async function request(path, { params, headers, body, ...rest } = {}) {
     throw new Error(msg || "API request failed");
   }
 
-  // 沒內容
   if (res.status === 204) return null;
 
-  // 回傳 JSON 或純文字
   const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) return res.json();
-  return res.text();
+  return ct.includes("application/json") ? res.json() : res.text();
 }
 
-
-//封裝常用的 HTTP 方法，讓你在前端呼叫 API 更簡潔：
+// 常用方法
 export const api = {
-  get: (path, options = {}) =>
-    request(path, { method: "GET", ...options }),
-
-  post: (path, body, options = {}) =>
-    request(path, { method: "POST", body, ...options }),
-
-  put: (path, body, options = {}) =>
-    request(path, { method: "PUT", body, ...options }),
-
-  patch: (path, body, options = {}) =>
-    request(path, { method: "PATCH", body, ...options }),
-
-  delete: (path, options = {}) =>
-    request(path, { method: "DELETE", ...options }),
+  get:    (path, options = {})       => request(path, { method: "GET",    ...options }),
+  post:   (path, body, options = {}) => request(path, { method: "POST",   body, ...options }),
+  put:    (path, body, options = {}) => request(path, { method: "PUT",    body, ...options }),
+  patch:  (path, body, options = {}) => request(path, { method: "PATCH",  body, ...options }),
+  delete: (path, options = {})       => request(path, { method: "DELETE", ...options }),
 };
-// 如果有設定 API_BASE_URL 就用它，否則預設用本地端後端 http://localhost:8080。避免部署時誤連到 localhost
+
+// API Base（保留原本的優先序）
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_API_BASE ||     // <- 客戶端 (Header 中) 會用到
-  process.env.BACKEND_BASE_URL ||         // <- 伺服端 route.ts 也能讀
-  'http://localhost:8080';                // 安全預設 (本機)
+  process.env.NEXT_PUBLIC_API_BASE ||
+  process.env.BACKEND_BASE_URL ||
+  "http://localhost:8080";
 
-export const googleAuthUrl = () => {
-  return `${API_BASE}/oauth2/authorization/google`;
-};
+// ⭐ 改回先走我們的 login proxy，並支援 redirect
+export const googleAuthUrl = (redirect) =>
+  `${API_BASE}/api/auth/login/google?redirect_uri=${encodeURIComponent(
+    redirect || (typeof window !== "undefined" ? window.location.href : "/")
+  )}`;
