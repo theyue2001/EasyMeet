@@ -1,7 +1,6 @@
 // app/calendar/GoogleCalendarClient.jsx
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -9,8 +8,9 @@ import interactionPlugin from "@fullcalendar/interaction";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-tw";
 
-import { api, googleAuthUrl } from "../utils/api";
+import React, { useRef, useState, useEffect } from "react";
 import { DndContext, closestCenter } from "@dnd-kit/core";
+import { API_BASE, googleAuthUrl, api } from "../utils/api";
 import {
   arrayMove,
   SortableContext,
@@ -29,13 +29,27 @@ const SortableMeeting = ({ meeting, onOpenDeleteModal }) => {
     transition,
     listeners: dragListeners,
   } = useSortable({ id: meeting.code, axis: "y" });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
 
   return (
     <li ref={setNodeRef} style={style} {...attributes}>
       <div className="relative flex items-center justify-between p-3 w-full text-blue-600 font-bold border rounded-lg py-2 hover:bg-blue-600 hover:text-white">
-        <div {...dragListeners} className="cursor-grab pr-2 text-gray-400 hover:text-blue-500" title="拖曳排序">☰</div>
-        <a href={`/meeting/${meeting.code}`} title={meeting.title} className="flex-1 truncate px-1">
+        <div
+          {...dragListeners}
+          className="cursor-grab pr-2 text-gray-400 hover:text-blue-500"
+          title="拖曳排序"
+        >
+          ☰
+        </div>
+        <a
+          href={`/meeting/${meeting.code}`}
+          title={meeting.title}
+          className="flex-1 truncate px-1"
+        >
           {meeting.title}
         </a>
         <button
@@ -62,7 +76,8 @@ function SidebarContent({
   setDeletingMeeting,
   setIsDeleteOpen,
   isMobile = false,
-  containerClass,
+  onClose,
+  containerClass, 
 }) {
   return (
     <div
@@ -85,7 +100,9 @@ function SidebarContent({
       </div>
 
       <div className="mb-4">
-        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>我的日曆</h3>
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我的日曆
+        </h3>
         {Object.keys(categories).length === 0 ? (
           <p className={`text-sm ${isMobile ? "text-white/70" : "text-gray-500"}`}>尚未載入類別</p>
         ) : (
@@ -103,8 +120,11 @@ function SidebarContent({
         )}
       </div>
 
+      {/* 我的會議 */}
       <div className="border-t pt-4 border-white/40">
-        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>我的會議</h3>
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我的會議
+        </h3>
         <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd_myMeetings}>
           <SortableContext items={myMeetings.map((m) => m.code)} strategy={verticalListSortingStrategy}>
             <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
@@ -127,8 +147,11 @@ function SidebarContent({
         </DndContext>
       </div>
 
+      {/* 我參與的會議 */}
       <div className="border-t pt-4 border-white/40 mt-4">
-        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>我參與的會議</h3>
+        <h3 className={`text-sm font-semibold mb-2 ${isMobile ? "text-white/90" : "text-gray-700"}`}>
+          我參與的會議
+        </h3>
         <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd_otherMeetings}>
           <SortableContext items={otherMeetings.map((m) => m.code)} strategy={verticalListSortingStrategy}>
             <ul className="text-sm space-y-1 max-h-40 overflow-y-auto">
@@ -154,10 +177,14 @@ function SidebarContent({
   );
 }
 
+
 export default function GoogleCalendarClient({ initialData }) {
+  // --- 初始狀態（來自 SSR） ---
   const [user, setUser] = useState(initialData.user);
   const [myMeetings, setMyMeetings] = useState(initialData.myMeetings || []);
-  const [otherMeetings, setOtherMeetings] = useState(initialData.otherMeetings || []);
+  const [otherMeetings, setOtherMeetings] = useState(
+    initialData.otherMeetings || []
+  );
   const [events, setEvents] = useState(initialData.events || []);
   const [categories, setCategories] = useState(initialData.categories || {});
   const [status, setStatus] = useState(initialData.status || "");
@@ -165,83 +192,93 @@ export default function GoogleCalendarClient({ initialData }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const calendarRef = useRef(null);
 
+  // 刪除會議 modal 狀態
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deletingMeeting, setDeletingMeeting] = useState(null);
 
-  // 1) 解析 #token → 存 jwt
+  // ⭐ 跟 Header 一樣：先把 #token 存到 sessionStorage，再標記 token 初始化完成
+  const [authToken, setAuthToken] = useState(undefined); // undefined = 尚未初始化
   const [tokenReady, setTokenReady] = useState(false);
-  useEffect(() => {
-    const hash = typeof window !== "undefined" ? window.location.hash : "";
-    const tokenInHash = hash && hash.includes("token=")
-      ? new URLSearchParams(hash.slice(1)).get("token")
-      : null;
-    if (tokenInHash) {
-      sessionStorage.setItem("jwt", tokenInHash);
-      history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    setTokenReady(true);
-  }, []);
 
-  // 2) token 就緒後，拉使用者
   useEffect(() => {
-    if (!tokenReady || user) return;
-    api.get("/api/auth/user-info")
-      .then((data) => {
-        setUser(data);
-        setCategories((prev) =>
-          Object.keys(prev).length ? prev : { [data.name]: true, Tasks: true, 生日: true }
-        );
-      })
-      .catch(() => setUser(null));
-  }, [tokenReady, user]);
+      const hash = typeof window !== "undefined" ? window.location.hash : "";
+      let tokenInHash = null;
+      if (hash && hash.includes("token=")) {
+        tokenInHash = new URLSearchParams(hash.slice(1)).get("token");
+        if (tokenInHash) {
+          sessionStorage.setItem("jwt", tokenInHash);
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+      }
+      const existing = typeof window !== "undefined" ? sessionStorage.getItem("jwt") : null;
+      setAuthToken(tokenInHash || existing || null);
+      setTokenReady(true);
+    }, []);
 
-  // 3) 有使用者後，拉我的/參與的會議
-  useEffect(() => {
-    if (!user) {
-      setStatus("請先登入，才可以取得行程");
-      return;
-    }
-    api.get("/api/meetings/my").then(setMyMeetings).catch(console.error);
-    api.get("/api/meetings/participated").then(setOtherMeetings).catch(console.error);
-  }, [user]);
+    // ⭐ token 準備好後，再去取 user
+    useEffect(() => {
+      if (!tokenReady) return;        // 還沒初始化完成先別打
+      if (user) return;               // 已有 user 就不重打
+      api.get("/api/auth/user-info")
+        .then((data) => {
+          setUser(data);
+          setCategories((prev) =>
+            Object.keys(prev).length ? prev : { [data.name]: true, Tasks: true, 生日: true }
+          );
+        })
+        .catch(() => setUser(null));  // 401 會在 api.request() 丟錯
+    }, [tokenReady, authToken, user]);
 
-  // 4) 有使用者後，拉 Google Calendar 事件
-  useEffect(() => {
-    if (!user) return;
-    setStatus("正在取得行程...");
-    api.get("/api/calendar/events")
-      .then((json) => {
-        const items = json.data?.items || json.items || [];
-        const googleEvents = items.map((event) => ({
-          id: event.id,
-          title: event.summary || "（無標題）",
-          start: event.start?.dateTime || event.start?.date,
-          end: event.end?.dateTime || event.end?.date,
-          allDay: !event.start?.dateTime,
-          calendarName: event.organizer?.displayName || "未知類別",
-        }));
-        setEvents(googleEvents);
-        setStatus("行程取得成功");
-      })
-      .catch((err) => {
-        console.error("取得行程失敗:", err);
-        setStatus("取得行程失敗，請確認權限或重新登入");
-      });
-  }, [user]);
+    // 有 user 後抓會議清單
+    useEffect(() => {
+      if (!user) {
+        setStatus("請先登入，才可以取得行程");
+        return;
+      }
+      api.get("/api/meetings/my").then(setMyMeetings).catch(console.error);
+      api.get("/api/meetings/participated").then(setOtherMeetings).catch(console.error);
+    }, [user]);
 
-  // 把 EasyMeet 會議也放進 FullCalendar
+    // 有 user 後抓 Google Calendar 事件（用 api.get；不要再用裸 fetch）
+    useEffect(() => {
+      if (!user) return;
+      setStatus("正在取得行程...");
+      api.get("/api/calendar/events")
+        .then((json) => {
+          const items = json.data?.items || json.items || [];
+          const googleEvents = items.map((event) => ({
+            id: event.id,
+            title: event.summary || "（無標題）",
+            start: event.start?.dateTime || event.start?.date,
+            end: event.end?.dateTime || event.end?.date,
+            allDay: !event.start?.dateTime,
+            calendarName: event.organizer?.displayName || "未知類別",
+          }));
+          setEvents(googleEvents);
+          setStatus("行程取得成功");
+        })
+        .catch((err) => {
+          console.error("取得行程失敗:", err);
+          setStatus("取得行程失敗，請確認權限或重新登入");
+        });
+    }, [user]);
+
+  // 將 EasyMeet 會議加入事件列表
   useEffect(() => {
     const easyMeetEvents = [...myMeetings, ...otherMeetings]
       .map((m) => {
         const start = m.start || m.startDate || m.startTime || null;
-        const end   = m.end   || m.endDate   || m.endTime   || null;
-        return start && end ? {
-          id: `EM-${m.code}`,
-          title: `會議：${m.title || "（未命名會議）"}`,
-          start, end,
-          allDay: String(start).length === 10,
-          calendarName: "EasyMeet",
-        } : null;
+        const end = m.end || m.endDate || m.endTime || null;
+        return start && end
+          ? {
+              id: `EM-${m.code}`,
+              title: `會議：${m.title || "（未命名會議）"}`,
+              start,
+              end,
+              allDay: String(start).length === 10,
+              calendarName: "EasyMeet",
+            }
+          : null;
       })
       .filter(Boolean);
 
@@ -251,43 +288,61 @@ export default function GoogleCalendarClient({ initialData }) {
     });
   }, [myMeetings, otherMeetings]);
 
-  const filteredEvents = events.filter((e) => categories[e.calendarName] !== false);
-  const handleCategoryChange = (name) => setCategories((prev) => ({ ...prev, [name]: !prev[name] }));
+  // 過濾事件（依類別開關）
+  const filteredEvents = events.filter(
+    (event) => categories[event.calendarName] !== false
+  );
 
-  const handleDragEnd_myMeetings = (evt) => {
-    const { active, over } = evt;
+  // 類別切換
+  const handleCategoryChange = (name) => {
+    setCategories((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
+  // 拖曳排序：我的會議
+  const handleDragEnd_myMeetings = (event) => {
+    const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = myMeetings.findIndex((m) => m.code === active.id);
     const newIndex = myMeetings.findIndex((m) => m.code === over.id);
     setMyMeetings((prev) => arrayMove(prev, oldIndex, newIndex));
   };
-  const handleDragEnd_otherMeetings = (evt) => {
-    const { active, over } = evt;
+
+  // 拖曳排序：我參與的會議
+  const handleDragEnd_otherMeetings = (event) => {
+    const { active, over } = event;
     if (!over || active.id === over.id) return;
     const oldIndex = otherMeetings.findIndex((m) => m.code === active.id);
     const newIndex = otherMeetings.findIndex((m) => m.code === over.id);
     setOtherMeetings((prev) => arrayMove(prev, oldIndex, newIndex));
   };
 
+  // 日期選擇 → 導到對應日期
   useEffect(() => {
-    const apiFC = calendarRef.current?.getApi?.();
-    if (apiFC && selectedDate) apiFC.gotoDate(selectedDate);
+    const api = calendarRef.current?.getApi?.();
+    if (api && selectedDate) {
+      api.gotoDate(selectedDate);
+    }
   }, [selectedDate]);
 
+  // 視窗尺寸改變時讓 FullCalendar 重算
   useEffect(() => {
-    const apiFC = calendarRef.current?.getApi?.();
-    const onResize = () => apiFC?.updateSize();
+    const api = calendarRef.current?.getApi?.();
+    const onResize = () => api?.updateSize();
     window.addEventListener("resize", onResize);
     onResize();
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // 手機抽屜開/關後也重算（關閉時）
   useEffect(() => {
-    if (!mobileSidebarOpen) setTimeout(() => calendarRef.current?.getApi?.().updateSize(), 50);
+    if (!mobileSidebarOpen) {
+      setTimeout(() => calendarRef.current?.getApi?.().updateSize(), 50);
+    }
   }, [mobileSidebarOpen]);
 
   return (
     <div className="flex h-screen p-4 flex-col md:flex-row">
+      {/* 桌機：左側欄 */}
       <div className="hidden md:block md:w-72 md:mr-4">
         <SidebarContent
           selectedDate={selectedDate}
@@ -303,7 +358,9 @@ export default function GoogleCalendarClient({ initialData }) {
         />
       </div>
 
+      {/* 右側 FullCalendar */}
       <div className="relative flex-1 backdrop-blur-md bg-white/60 shadow-lg rounded-2xl p-6 border border-white/30 overflow-hidden">
+        {/* 手機：打開抽屜用的浮動按鈕 */}
         <button
           onClick={() => setMobileSidebarOpen(true)}
           className="fixed bottom-4 left-4 z-40 md:hidden rounded-full px-4 py-2 bg-blue-600 text-white shadow-lg"
@@ -315,7 +372,9 @@ export default function GoogleCalendarClient({ initialData }) {
 
         {status !== "行程取得成功" && (
           <button
-            onClick={() => (window.location.href = googleAuthUrl(window.location.href))}
+            onClick={() => {
+              window.location.href = googleAuthUrl(window.location.href);
+            }}
             className="bg-blue-600 text-white font-bold py-2 px-4 rounded-md hover:bg-blue-700 transition mb-4"
           >
             授權 Google Calendar
@@ -337,82 +396,123 @@ export default function GoogleCalendarClient({ initialData }) {
             }}
             titleFormat={{ month: "numeric", day: "numeric" }}
             views={{
-              timeGridWeek: { titleFormat: { month: "numeric", day: "numeric" } },
-              timeGridDay:  { titleFormat: { month: "numeric", day: "numeric" } },
-              dayGridMonth: { titleFormat: { month: "numeric" } },
-            }}
-            customButtons={{
-              customPrev:  { text: "<",   click: () => calendarRef.current.getApi().prev() },
-              customNext:  { text: ">",   click: () => calendarRef.current.getApi().next() },
-              customToday: { text: "今天", click: () => calendarRef.current.getApi().today() },
-              customMonth: { text: "月",   click: () => calendarRef.current.getApi().changeView("dayGridMonth") },
-              customWeek:  { text: "週",   click: () => calendarRef.current.getApi().changeView("timeGridWeek") },
-              customDay:   { text: "日",   click: () => calendarRef.current.getApi().changeView("timeGridDay") },
+              timeGridWeek: { titleFormat: { month: "numeric", day: "numeric" } }, // 8/31 – 9/6
+              timeGridDay:  { titleFormat: { month: "numeric", day: "numeric" } }, // 9/6
+              dayGridMonth: { titleFormat: { month: "numeric" } },    
+             }}
+              customButtons={{
+                customPrev: { text: "<", click: () => calendarRef.current.getApi().prev() },
+                customNext: { text: ">", click: () => calendarRef.current.getApi().next() },
+                customToday: { text: "今天", click: () => calendarRef.current.getApi().today() },
+                customMonth: {
+                text: "月",
+                click: () => calendarRef.current.getApi().changeView("dayGridMonth"),
+              },
+              customWeek: {
+                text: "週",
+                click: () => calendarRef.current.getApi().changeView("timeGridWeek"),
+              },
+              customDay: {
+                text: "日",
+                click: () => calendarRef.current.getApi().changeView("timeGridDay"),
+              },
             }}
             slotMinTime="00:00:00"
             slotMaxTime="24:00:00"
             scrollTime="08:00:00"
             slotLabelFormat={{ hour: "numeric", minute: "2-digit", hour12: true }}
             events={filteredEvents}
-            nowIndicator
+            nowIndicator={true}
             height="100%"
             eventClassNames={() => [
-              "bg-blue-500","text-white","rounded-md","px-2","py-1","text-sm","border","border-blue-600",
+              "bg-blue-500",
+              "text-white",
+              "rounded-md",
+              "px-2",
+              "py-1",
+              "text-sm",
+              "border",
+              "border-blue-600",
             ]}
           />
         </div>
       </div>
 
-      {/* 手機側欄 */}
+      {/* 手機：左欄抽屜 */}
       {mobileSidebarOpen && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 md:hidden" onClick={() => setMobileSidebarOpen(false)}>
-          <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
-          <div
-            className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <SidebarContent
-              isMobile
-              selectedDate={selectedDate}
-              setSelectedDate={setSelectedDate}
-              categories={categories}
-              handleCategoryChange={handleCategoryChange}
-              myMeetings={myMeetings}
-              otherMeetings={otherMeetings}
-              handleDragEnd_myMeetings={handleDragEnd_myMeetings}
-              handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
-              setDeletingMeeting={setDeletingMeeting}
-              setIsDeleteOpen={setIsDeleteOpen}
-              containerClass="p-0 bg-transparent border-0 ring-0 shadow-none text-inherit"
-            />
-          </div>
-        </div>
-      )}
+      <div
+    className="fixed inset-0 flex items-center justify-center z-50 md:hidden"
+    onClick={() => setMobileSidebarOpen(false)}
+  >
+    {/* 遮罩：和登入視窗一致 */}
+    <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
+
+    {/* 置中卡片：和登入視窗一致 */}
+    <div
+     className="relative z-50 w-[320px] p-6 rounded-[20px]
+                 bg-white/5 backdrop-blur-[10px]
+                 border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)]
+                 ring-1 ring-white/10 text-white"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <SidebarContent
+      isMobile
+        onClose={() => setMobileSidebarOpen(false)}
+        selectedDate={selectedDate}
+        setSelectedDate={setSelectedDate}
+        categories={categories}
+        handleCategoryChange={handleCategoryChange}
+        myMeetings={myMeetings}
+        otherMeetings={otherMeetings}
+        handleDragEnd_myMeetings={handleDragEnd_myMeetings}
+        handleDragEnd_otherMeetings={handleDragEnd_otherMeetings}
+        setDeletingMeeting={setDeletingMeeting}
+        setIsDeleteOpen={setIsDeleteOpen}
+        containerClass="p-0 bg-transparent border-0 ring-0 shadow-none text-inherit"
+      />
+    </div>
+  </div>
+    )}
+
 
       {/* 刪除會議 Modal */}
       {isDeleteOpen && deletingMeeting && (
-        <div className="fixed inset-0 flex items-center justify-center z-50" onClick={() => setIsDeleteOpen(false)}>
+        <div
+          className="fixed inset-0 flex items-center justify-center z-50"
+          onClick={() => setIsDeleteOpen(false)}
+        >
           <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
           <div
-            className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
+            className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px]
+            border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-lg font-semibold text-center mb-4">
-              確定要刪除<br />
-              <span className="text-blue-600 font-bold">{deletingMeeting.title}</span><br />
+              確定要刪除
+              <br />
+              <span className="text-blue-600 font-bold">{deletingMeeting.title}</span>
+              <br />
               這個會議嗎？
             </p>
+
             <div className="flex gap-2">
               <button
-                onClick={async () => {
-                  try {
-                    await api.delete(`/api/meetings/${deletingMeeting.code}`);
-                    setMyMeetings((prev) => prev.filter((m) => m.code !== deletingMeeting.code));
-                    setIsDeleteOpen(false);
-                  } catch (err) {
-                    console.error(err);
-                    alert("刪除失敗，請稍後再試");
-                  }
+                onClick={() => {
+                  fetch(`${API_BASE}/api/meetings/${deletingMeeting.code}`, {
+                    method: "DELETE",
+                    credentials: "include",
+                  })
+                    .then((res) => {
+                      if (!res.ok) throw new Error("刪除會議失敗");
+                      setMyMeetings((prev) =>
+                        prev.filter((m) => m.code !== deletingMeeting.code)
+                      );
+                      setIsDeleteOpen(false);
+                    })
+                    .catch((err) => {
+                      console.error(err);
+                      alert("刪除失敗，請稍後再試");
+                    });
                 }}
                 className="flex-1 bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >
