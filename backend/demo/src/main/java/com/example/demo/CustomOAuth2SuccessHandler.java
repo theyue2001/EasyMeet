@@ -72,6 +72,7 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
 
         // 讀取 redirect_uri（預設回首頁）
         String redirectUrl = frontendUrl;
+
         if (request.getCookies() != null) {
             for (jakarta.servlet.http.Cookie c : request.getCookies()) {
                 if ("redirect_uri".equals(c.getName())) {
@@ -80,6 +81,8 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
                 }
             }
         }
+
+        String withToken = redirectUrl + (redirectUrl.contains("#") ? "&" : "#") + "token=" + jwtToken;
 
         // ✅ 清掉 redirect_uri（同樣 host-only）
         ResponseCookie clearRedirect = ResponseCookie.from("redirect_uri", "")
@@ -91,6 +94,7 @@ public class CustomOAuth2SuccessHandler implements AuthenticationSuccessHandler 
                 .build();
         response.addHeader("Set-Cookie", clearRedirect.toString());
 
-        response.sendRedirect(redirectUrl);
+        // response.sendRedirect(redirectUrl);
+        response.sendRedirect(withToken);
     }
 }

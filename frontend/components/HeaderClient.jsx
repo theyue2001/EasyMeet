@@ -15,16 +15,34 @@ export default function Header({ initialUser }) {
     if (user) return;
     (async () => {
       try {
+        const headers = {};
+        const t = typeof window !== 'undefined' ? sessionStorage.getItem('jwt') : null;
+        if (t) headers['Authorization'] = `Bearer ${t}`;
+
         const res = await fetch(`${API_BASE}/api/auth/user-info`, {
           method: "GET",
-          credentials: "include", 
+          credentials: "include",  // 保留：桌機/同站時可用 Cookie
+          headers,
           cache: 'no-store',
         });
         if (res.ok) setUser(await res.json());
+        else if (res.status === 401) setUser(null);
       } catch (e) {
         console.error('取使用者失敗', e);
       }
     })();
+  }, [user]);
+
+
+  useEffect(() => {
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    if (hash && hash.includes('token=')) {
+      const token = new URLSearchParams(hash.slice(1)).get('token');
+      if (token) {
+        sessionStorage.setItem('jwt', token);
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
   }, []);
 
   // 點擊外部關閉選單
@@ -47,16 +65,15 @@ export default function Header({ initialUser }) {
   // 登出
   const handleLogout = async () => {
     try {
-      // await fetch('http://localhost:8080/api/auth/logout', {
       await fetch(`${API_BASE}/api/auth/logout`, {
         method: 'POST',
         credentials: 'include',
         cache: 'no-store',
       });
-      // await api.post("/api/auth/logout");
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {
+      sessionStorage.removeItem('jwt');   // ⭐ 清掉 Bearer
       setUser(null);
       window.location.href = '/';
     }

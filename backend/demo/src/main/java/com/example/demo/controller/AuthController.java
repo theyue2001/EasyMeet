@@ -105,6 +105,7 @@ public class AuthController {
 
             response.put("success", true);
             response.put("user", claims);
+            response.put("token", token);
             return response;
         }
 
