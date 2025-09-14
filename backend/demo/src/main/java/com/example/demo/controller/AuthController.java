@@ -10,12 +10,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
@@ -69,12 +69,35 @@ public class AuthController {
     }
 
     // ✅ API1：寄送驗證碼
+    // @PostMapping("/send-code")
+    // public void sendCode(@RequestBody EmailRequestDTO request) {
+    //     String email = request.getEmail();
+    //     String code = generateCode();
+    //     emailService.sendVerificationCode(email, code);
+    //     verificationCodes.put(email, code);
+    // }
     @PostMapping("/send-code")
-    public void sendCode(@RequestBody EmailRequestDTO request) {
+    public ResponseEntity<Map<String, Object>> sendCode(@RequestBody EmailRequestDTO request) {
         String email = request.getEmail();
+        if (email == null || email.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "error", "email is required"));
+        }
+
         String code = generateCode();
-        emailService.sendVerificationCode(email, code);
-        verificationCodes.put(email, code);
+        verificationCodes.put(email, code); // 先存，前端可立即去輸入頁
+
+        // 背景寄信，不阻塞 API
+        CompletableFuture.runAsync(() -> {
+            try {
+                emailService.sendVerificationCode(email, code);
+            } catch (Exception e) {
+                // 重要：記 log（在本機或 Render logs 都看得到）
+                System.err.println("[send-code] mail failed for " + email + ": " + e);
+                e.printStackTrace();
+            }
+        });
+
+        return ResponseEntity.accepted().body(Map.of("ok", true)); // 202
     }
 
     // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）

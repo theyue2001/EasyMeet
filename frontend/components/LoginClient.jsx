@@ -1,7 +1,8 @@
 'use client'
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_BASE } from "../utils/api";
+// import { API_BASE } from "../utils/api";
+import { apiUrl } from "../utils/config";
 
 export default function LoginClient({ defaultEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
@@ -18,7 +19,8 @@ export default function LoginClient({ defaultEmail }) {
     //router.push('/VerifyCode?email=' + email);
     router.push(`/VerifyCode?email=${encodeURIComponent(email)}`);
     // 再把寄信請求丟出去（就算畫面已導頁也會送出）
-    fetch(`${API_BASE}/api/auth/send-code`, {
+    // fetch(`${API_BASE}/api/auth/send-code`, {
+    fetch(apiUrl('/api/auth/send-code'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
