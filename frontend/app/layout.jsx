@@ -55,3 +55,12 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
+export const metadata = {
+  icons: {
+    icon: '/images/logo.png',        // 瀏覽器分頁圖示
+    apple: '/images/logo.png',       // iOS 主畫面捷徑
+    shortcut: '/images/logo.png',    // 替代 icon
+    other: { rel: 'mask-icon', url: '/images/logo.svg', color: '#0ea5e9' } // (可選) Safari pinned tab
+  },
+};
