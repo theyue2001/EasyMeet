@@ -30,28 +30,39 @@ public class CreateMeetingController {
 
     @Autowired
     private EmailService emailService;
-    private com.example.demo.Util.JwtUtil jwtUtil; 
+
+    @Autowired
+    private com.example.demo.Util.JwtUtil jwtUtil;
 
     private final Map<String, MeetingDTO> meetingStorage = new ConcurrentHashMap<>();
     private final Map<String, Map<String, List<String>>> selectionStorage = new ConcurrentHashMap<>();
-
+    
     private String getUserEmail(Authentication authentication, HttpServletRequest request) {
-    // 1) OAuth2 登入（Google）
+        // 1) OAuth2 登入（Google）
         if (authentication != null && authentication.isAuthenticated()) {
             if (authentication.getPrincipal() instanceof OAuth2User oauth) {
                 String email = oauth.getAttribute("email");
                 if (email != null) return email;
             }
-            // 2) 若你的安全濾器已把 email 放在 principal/name，這裡也能取到
             String name = authentication.getName();
-            if (name != null && name.contains("@")) return name; // 可保守判斷
+            if (name != null && name.contains("@")) return name;
         }
 
-        // 3) 從 Cookie 解析自家 JWT
+        // 2) Bearer Token（從 Authorization header）
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            try {
+                String email = jwtUtil.extractEmail(token);
+                if (email != null) return email;
+            } catch (Exception ignore) {}
+        }
+
+        // 3) Cookie（自家 JWT）
         Cookie c = WebUtils.getCookie(request, "jwt");
         if (c != null) {
             try {
-                String email = jwtUtil.extractEmail(c.getValue()); // ★ 你的工具方法
+                String email = jwtUtil.extractEmail(c.getValue());
                 if (email != null) return email;
             } catch (Exception ignore) {}
         }
