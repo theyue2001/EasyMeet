@@ -14,25 +14,35 @@ export default function LoginClient({ defaultEmail }) {
       return;
     }
 
-    try {
-      // await fetch('http://localhost:8080/api/auth/send-code', {
-      await fetch(`${API_BASE}/api/auth/send-code`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
-      router.push('/VerifyCode?email=' + email);
-    } catch (err) {
-      console.error(err);
-      setError('發送驗證碼失敗，請確認 Email');
-    }
+  // 先導頁到輸入驗證碼畫面（使用者不用等）
+    //router.push('/VerifyCode?email=' + email);
+    router.push(`/VerifyCode?email=${encodeURIComponent(email)}`);
+    // 再把寄信請求丟出去（就算畫面已導頁也會送出）
+    fetch(`${API_BASE}/api/auth/send-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+      keepalive: true,               // 🔹可選：頁面跳轉時仍嘗試送出
+      cache: 'no-store'
+    }).catch((err) => {
+      // 可在 /verify-code 頁面提供「重新寄送」按鈕，這裡只記錄
+      console.error('send-code failed:', err);
+    });
   };
 
-//   const handleGoogleLogin = () => {
-//     window.location.href = 'http://localhost:8080/oauth2/authorization/google';
-//     window.location.href = googleAuthUrl(window.location.href);
-//   };
-
+  
+  //   try {
+  //     await fetch(`${API_BASE}/api/auth/send-code`, {
+  //       method: 'POST',
+  //       headers: { 'Content-Type': 'application/json' },
+  //       body: JSON.stringify({ email })
+  //     });
+  //     router.push('/VerifyCode?email=' + email);
+  //   } catch (err) {
+  //     console.error(err);
+  //     setError('發送驗證碼失敗，請確認 Email');
+  //   }
+  // };
   return (
      <div className="min-h-screen bg-blue-600 flex items-center justify-center px-4">
       <div className="w-full max-w-sm text-white text-center">

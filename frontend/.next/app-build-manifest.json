@@ -11,10 +11,15 @@
       "static/chunks/main-app.js",
       "static/chunks/app/page.js"
     ],
-    "/meetingtime/page": [
+    "/Login/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/meetingtime/page.js"
+      "static/chunks/app/Login/page.js"
+    ],
+    "/VerifyCode/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/VerifyCode/page.js"
     ]
   }
 }
