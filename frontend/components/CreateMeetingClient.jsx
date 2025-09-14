@@ -12,6 +12,7 @@ export default function CreateMeetingClient() {
   const [endTime, setEndTime] = useState('22:00');
   const [interval, setInterval] = useState(60);
   const [invitees, setInvitees] = useState(['']);
+  const [authToken, setAuthToken] = useState(undefined);
 
   const handleInviteeChange = (index, value) => {
     const updated = [...invitees];
@@ -26,70 +27,80 @@ export default function CreateMeetingClient() {
   };
 
   const handleSubmit = async () => {
-  const start = new Date(`${startDate}T${startTime}`);
-  const end = new Date(`${endDate}T${endTime}`);
+    const start = new Date(`${startDate}T${startTime}`);
+    const end = new Date(`${endDate}T${endTime}`);
 
-  if (!title || !startDate || !endDate || !startTime || !endTime) {
-    alert('請填寫所有欄位');
-    return;
-  }
-  if (end < start) {
-    alert('結束時間不能早於起始時間');
-    return;
-  }
+    if (!title || !startDate || !endDate || !startTime || !endTime) {
+      alert('請填寫所有欄位');
+      return;
+    }
+    if (end < start) {
+      alert('結束時間不能早於起始時間');
+      return;
+    }
 
-  // 從 localStorage 取你登入時存的 JWT（key 名請用你實際存的；這裡常見幾個都試著抓）
-  const jwt =
-    localStorage.getItem('jwt') ||
-    localStorage.getItem('token') ||
-    localStorage.getItem('access_token');
+    // 先從 sessionStorage 撈，沒有再用 localStorage
+    const pick = (store, keys) => {
+      if (!store) return null;
+      for (const k of keys) {
+        const v = store.getItem?.(k);
+        if (v) return v;
+      }
+      return null;
+    };
 
-  // 如果有 token 就帶 Authorization，沒有就什麼都不加，讓 cookie 自己處理
-  const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
+    const jwt = typeof window !== 'undefined'
+      ? (pick(sessionStorage, ['jwt','token','access_token']) ??
+        pick(localStorage,   ['jwt','token','access_token']))
+      : null;
 
-  try {
-    const res = await fetch(`${API_BASE}/api/meetings`, {
-      method: 'POST',
-      credentials: 'include', // 有 cookie 時會自動帶上
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders,        // 沒 cookie（被封）時，用 Bearer 走
-      },
-      body: JSON.stringify({
-        title,
-        startDate,
-        endDate,
-        startTime,
-        endTime,
-        interval,
-        invitedEmails: invitees.filter(e => e.trim() !== ''),
-      }),
-    });
+    // 如果有 token 就帶 Authorization，沒有就什麼都不加，讓 cookie 自己處理
+    const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
 
-    if (!res.ok) throw new Error(await res.text());
-    const data = await res.json();
+    try {
+      
+      const res = await fetch(`${API_BASE}/api/meetings`, {
+        method: 'POST',
+        credentials: 'include', // 有 cookie 時會自動帶上
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,        // 沒 cookie（被封）時，用 Bearer 走
+        },
+        body: JSON.stringify({
+          title,
+          startDate,
+          endDate,
+          startTime,
+          endTime,
+          interval,
+          invitedEmails: invitees.filter(e => e.trim() !== ''),
+        }),
+      });
 
-    // 邀請信也一併帶上同樣的認證資訊（視你的安全策略而定）
-    await fetch(`${API_BASE}/api/meetings/invite`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders,
-      },
-      body: JSON.stringify({
-        meetingCode: data.code,
-        meetingTitle: title,
-        emails: invitees.filter(email => email.trim() !== ''),
-      }),
-    });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
 
-    router.replace(`/meeting/${data.code}`);
-  } catch (error) {
-    console.error('建立會議失敗', error);
-    alert('建立會議時發生錯誤，請先確認是否登入或輸入是否有誤。');
-  }
-};
+      // 邀請信也一併帶上同樣的認證資訊（視你的安全策略而定）
+      await fetch(`${API_BASE}/api/meetings/invite`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
+        body: JSON.stringify({
+          meetingCode: data.code,
+          meetingTitle: title,
+          emails: invitees.filter(email => email.trim() !== ''),
+        }),
+      });
+
+      router.replace(`/meeting/${data.code}`);
+    } catch (error) {
+      console.error('建立會議失敗', error);
+      alert('建立會議時發生錯誤，請先確認是否登入或輸入是否有誤。');
+    }
+  };
 
   return (
     <div className="min-h-screen pt-10 pb-24 px-4">
