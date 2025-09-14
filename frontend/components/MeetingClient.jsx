@@ -19,15 +19,33 @@ export default function Meeting({ code, initialMeetingData }) {
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [selectedHosts, setSelectedHosts] = useState([]);
 
-  //const router = useRouter();
+  // 先從 sessionStorage 撈，沒有再用 localStorage
+  const pick = (store, keys) => {
+    if (!store) return null;
+    for (const k of keys) {
+      const v = store.getItem?.(k);
+      if (v) return v;
+    }
+    return null;
+  };
+
+  const getJwt = () =>
+    typeof window !== 'undefined'
+      ? (pick(sessionStorage, ['jwt','token','access_token']) ??
+        pick(localStorage,   ['jwt','token','access_token']))
+      : null;
+
 
   // 載入統計資料
   const loadStatistics = () => {
-    // fetch(`http://localhost:8080/api/meetings/${code}/slot-stats`, {
+    const jwt = getJwt();
+    const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
+  
     fetch(`${API_BASE}/api/meetings/${code}/slot-stats`, {
       method: 'GET',
       credentials: 'include',
-    }, [loadStatistics])
+      headers: authHeaders
+    })
       .then(res => res.json())
       .then(data => {
         setSlotCounts(data);
@@ -43,7 +61,6 @@ export default function Meeting({ code, initialMeetingData }) {
 
   // 獲取時間間格資訊
   useEffect(() => {
-    // fetch(`http://localhost:8080/api/meetings/${code}`, {
     fetch(`${API_BASE}/api/meetings/${code}`, {
       method: 'GET',
       credentials: 'include',
@@ -93,11 +110,13 @@ export default function Meeting({ code, initialMeetingData }) {
   }, []);
 
   const handleSubmit = () => {
-    // fetch(`http://localhost:8080/api/meetings/${code}/selections`, {
+    const jwt = getJwt();
+    const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
+
     fetch(`${API_BASE}/api/meetings/${code}/selections`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       body: JSON.stringify({ selectedSlots })
     })
       .then(res => {
@@ -346,14 +365,15 @@ export default function Meeting({ code, initialMeetingData }) {
                     onClick={async () => {
                       try {
                         let meetLink = null;
+                        const jwt = getJwt();
+                        const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
 
                         if (selectedPlatform === "Google Meet") {
                           // 呼叫後端建立 Google Calendar 事件
-                          // const calendarRes = await fetch("http://localhost:8080/api/calendar/events", {
                           const calendarRes = await fetch(`${API_BASE}/api/calendar/events`, {  
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                            headers: { "Content-Type": "application/json", ...authHeaders },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
@@ -372,11 +392,10 @@ export default function Meeting({ code, initialMeetingData }) {
 
                          if (selectedPlatform === "Zoom") {
                           // 呼叫後端建立 Zoom 會議
-                          // const zoomRes = await fetch("http://localhost:8080/api/zoom/meetings", {
                           const zoomRes = await fetch(`${API_BASE}/api/zoom/meetings`, {
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                            headers: { "Content-Type": "application/json", ...authHeaders },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
@@ -395,11 +414,10 @@ export default function Meeting({ code, initialMeetingData }) {
                         }
 
                         if (selectedPlatform === "Microsoft Teams") {
-                          // const teamsRes = await fetch("http://localhost:8080/api/teams/meetings", {
                           const teamsRes = await fetch(`${API_BASE}/api/teams/meetings`, {
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json" },
+                            headers: { "Content-Type": "application/json", ...authHeaders },
                             body: JSON.stringify({
                               title: meetingData.title,
                               start: dayjs(clickedSlot.slot).toISOString(),
@@ -420,7 +438,7 @@ export default function Meeting({ code, initialMeetingData }) {
                         await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
                           method: "POST",
                           credentials: "include",
-                          headers: { "Content-Type": "application/json" },
+                          headers: { "Content-Type": "application/json", ...authHeaders },
                           body: JSON.stringify({
                             host: selectedHosts.join(", "),
                             emails: clickedSlot.users,
