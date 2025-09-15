@@ -24,7 +24,7 @@ export default function LoginClient({ defaultEmail }) {
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        router.push(`/verify-code?email=${encodeURIComponent(email)}`);
+        router.push(`/Verify-Code?email=${encodeURIComponent(email)}`);
       } else {
         const code = data.code || 'UNKNOWN_ERROR';
         const msg =
