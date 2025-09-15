@@ -7,44 +7,39 @@ import { apiUrl } from "../utils/config";
 export default function LoginClient({ defaultEmail }) {
   const [email, setEmail] = useState(defaultEmail || '');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleSendCode = async () => {
-    if (!email) {
-      setError('請輸入 Email');
-      return;
-    }
+    if (!email) { setError('請輸入 Email'); return; }
+    setError(''); setLoading(true);
 
-  // 先導頁到輸入驗證碼畫面（使用者不用等）
-    //router.push('/VerifyCode?email=' + email);
-    router.push(`/VerifyCode?email=${encodeURIComponent(email)}`);
-    // 再把寄信請求丟出去（就算畫面已導頁也會送出）
-    // fetch(`${API_BASE}/api/auth/send-code`, {
-    fetch(apiUrl('/api/auth/send-code'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-      keepalive: true,               // 🔹可選：頁面跳轉時仍嘗試送出
-      cache: 'no-store'
-    }).catch((err) => {
-      // 可在 /verify-code 頁面提供「重新寄送」按鈕，這裡只記錄
-      console.error('send-code failed:', err);
-    });
+    try {
+      const res = await fetch(apiUrl('/api/auth/send-code'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        router.push(`/verify-code?email=${encodeURIComponent(email)}`);
+      } else {
+        const code = data.code || 'UNKNOWN_ERROR';
+        const msg =
+          code === 'MAIL_NOT_CONFIGURED' ? '郵件服務未設定，請聯絡管理員。' :
+          code === 'MAIL_SEND_FAILED'   ? '寄信失敗，請稍後再試或改用 Google 登入。' :
+          data.error || '發送失敗，請稍後再試。';
+        setError(msg);
+      }
+    } catch {
+      setError('連線失敗，請稍後再試。');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  
-  //   try {
-  //     await fetch(`${API_BASE}/api/auth/send-code`, {
-  //       method: 'POST',
-  //       headers: { 'Content-Type': 'application/json' },
-  //       body: JSON.stringify({ email })
-  //     });
-  //     router.push('/VerifyCode?email=' + email);
-  //   } catch (err) {
-  //     console.error(err);
-  //     setError('發送驗證碼失敗，請確認 Email');
-  //   }
-  // };
   return (
      <div className="min-h-screen bg-blue-600 flex items-center justify-center px-4">
       <div className="w-full max-w-sm text-white text-center">

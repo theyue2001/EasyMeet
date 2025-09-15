@@ -69,14 +69,37 @@ public class AuthController {
     }
 
     // ✅ API1：寄送驗證碼
-    @PostMapping("/send-code")
-    public void sendCode(@RequestBody EmailRequestDTO request) {
-        String email = request.getEmail();
-        String code = generateCode();
-        emailService.sendVerificationCode(email, code);
-        verificationCodes.put(email, code);
-    }
+    // @PostMapping("/send-code")
+    // public void sendCode(@RequestBody EmailRequestDTO request) {
+    //     String email = request.getEmail();
+    //     String code = generateCode();
+    //     emailService.sendVerificationCode(email, code);
+    //     verificationCodes.put(email, code);
+    // }
 
+    @PostMapping("/send-code")
+    public ResponseEntity<Map<String, Object>> sendCode(@RequestBody EmailRequestDTO request) {
+        String email = request.getEmail();
+        if (email == null || email.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "code", "EMAIL_REQUIRED"));
+        }
+
+        String code = generateCode();
+
+        try {
+            emailService.sendVerificationCode(email, code); // ← 實際寄出（Resend）
+            verificationCodes.put(email, code);             // ← 寄成功才記
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(Map.of("ok", true, "message", "verification email sent"));
+        } catch (IllegalStateException e) { // 沒設 RESEND_API_KEY
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("ok", false, "code", "MAIL_NOT_CONFIGURED", "error", e.getMessage()));
+        } catch (Exception e) {              // Resend 回錯或其他失敗
+            String msg = (e.getMessage() == null) ? e.getClass().getSimpleName() : e.getMessage();
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("ok", false, "code", "MAIL_SEND_FAILED", "error", msg));
+        }
+    }
 
     // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）
    @PostMapping("/verify-code")
