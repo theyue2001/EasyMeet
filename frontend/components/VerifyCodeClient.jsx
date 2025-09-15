@@ -15,7 +15,6 @@ export default function VerifyCodeForm({ email }) {
     }
 
     try {
-      // const res = await fetch('http://localhost:8080/api/auth/verify-code', {
       const res = await fetch(`${API_BASE}/api/auth/verify-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -23,12 +22,33 @@ export default function VerifyCodeForm({ email }) {
         body: JSON.stringify({ email, code }),
       });
 
-      if (!res.ok) {
-        setError('驗證碼錯誤，請重試');
+      // 後端現在會在 body 放 success / user / token
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data?.success) {
+        setError(data?.error || '驗證碼錯誤，請重試');
         return;
       }
-      router.push('/');
-    } catch {
+
+      // ✅ 把登入資訊存在前端（你要換成 localStorage 也可以）
+      if (data.token) sessionStorage.setItem('jwt', data.token);
+      if (data.user)  sessionStorage.setItem('user', JSON.stringify(data.user));
+
+      // （可選）若 body 沒帶 user，也能用 Cookie 再去問一次
+      if (!data.user) {
+        try {
+          const ures = await fetch(`${API_BASE}/api/auth/user-info`, {
+            credentials: 'include',
+          });
+          if (ures.ok) {
+            const u = await ures.json();
+            sessionStorage.setItem('user', JSON.stringify(u));
+          }
+        } catch {}
+      }
+
+      router.replace('/');
+    } catch (e) {
       setError('驗證碼錯誤，請重試');
     }
   };

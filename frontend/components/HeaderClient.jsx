@@ -62,7 +62,7 @@ export default function Header({ initialUser }) {
   const handleGoHome = () => router.push('/');
   const handleGoMyMeetingTime = () => router.push('/meetingtime');
   const handleGoCreateMeeting = () => router.push('/CreateMeetingPage');
-  // const handleGoAiScheduling = () => router.push('/AiSchedulingPage');
+  const handleGoAiScheduling = () => router.push('/AiSchedulingPage');
 
   // 登出
   const handleLogout = async () => {
@@ -112,9 +112,9 @@ export default function Header({ initialUser }) {
             <button onClick={handleGoMyMeetingTime} className="hover:text-blue-600">
               我的會議
             </button>
-            {/* <button onClick={handleGoAiScheduling} className="hover:text-blue-600">
+            <button onClick={handleGoAiScheduling} className="hover:text-blue-600">
               AI 協助排程
-            </button> */}
+            </button>
             <button
               onClick={handleGoCreateMeeting}
               className="text-blue-700 font-bold hover:text-blue-600"
@@ -185,12 +185,12 @@ export default function Header({ initialUser }) {
             >
               我的會議
             </button>
-            {/* <button
+            <button
               onClick={handleGoAiScheduling}
               className="px-4 py-2 hover:bg-white/10 text-left"
             >
               AI 協助排程
-            </button> */}
+            </button>
             <button
               onClick={handleGoCreateMeeting}
               className="px-4 py-2 font-bold hover:bg-white/10 text-left"

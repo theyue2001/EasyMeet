@@ -102,40 +102,41 @@ public class AuthController {
     }
 
     // ✅ API2：驗證碼登入，簽發 JWT 並以 Cookie 回傳（分流）
-   @PostMapping("/verify-code")
-    public Map<String, Object> verifyCode(@RequestBody VerifyRequestDTO requestDto,
-                                          HttpServletRequest request,
-                                          HttpServletResponse httpResponse) {
+    @PostMapping("/verify-code")
+    public ResponseEntity<Map<String, Object>> verifyCode(
+            @RequestBody VerifyRequestDTO requestDto,
+            HttpServletRequest request,
+            HttpServletResponse httpResponse) {
+
         String email = requestDto.getEmail();
         String inputCode = requestDto.getCode();
         String storedCode = verificationCodes.get(email);
 
-        Map<String, Object> response = new HashMap<>();
-
-        if (storedCode != null && storedCode.equals(inputCode)) {
-            verificationCodes.remove(email);
-
-            Map<String, Object> claims = new HashMap<>();
-            claims.put("email", email);
-            String encodedEmail = URLEncoder.encode(email, StandardCharsets.UTF_8);
-            claims.put("picture", "https://api.dicebear.com/6.x/initials/svg?seed=" + encodedEmail);
-            claims.put("name", email.split("@")[0]);
-            claims.put("isGoogleUser", email.endsWith("@gmail.com"));
-
-            // 🔴 改成用 bean 產生
-            String token = jwtUtil.generateToken(claims);
-
-            addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
-
-            response.put("success", true);
-            response.put("user", claims);
-            response.put("token", token);
-            return response;
+        if (storedCode == null || !storedCode.equals(inputCode)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "error", "驗證失敗"));
         }
 
-        response.put("success", false);
-        response.put("error", "驗證失敗");
-        return response;
+        // 驗證成功：移除一次性驗證碼
+        verificationCodes.remove(email);
+
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("email", email);
+        String encodedEmail = URLEncoder.encode(email, StandardCharsets.UTF_8);
+        claims.put("picture", "https://api.dicebear.com/6.x/initials/svg?seed=" + encodedEmail);
+        claims.put("name", email.split("@")[0]);
+        claims.put("isGoogleUser", email.endsWith("@gmail.com"));
+
+        // 簽發 JWT 並種到 Cookie（HttpOnly）
+        String token = jwtUtil.generateToken(claims);
+        addJwtCookie(request, httpResponse, token, 24 * 60 * 60);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", true);
+        body.put("user", claims);
+        body.put("token", token);
+
+        return ResponseEntity.ok(body);
     }
 
     // ✅ API3：讀取使用者資訊（支援 Cookie 或 Authorization Bearer）
