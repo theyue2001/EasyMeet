@@ -120,34 +120,94 @@ public class CreateMeetingController {
         return meeting;
     }
 
+    // @PostMapping("/{code}/selections")
+    // public void submitSelections(
+    //         @PathVariable String code,
+    //         @RequestBody Map<String, Object> payload,
+    //         Authentication authentication) {
+
+    //     String displayName;
+
+    //     // 判斷是否為 OAuth2 登入
+    //     if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+    //         // Google 帳號的顯示名稱
+    //         displayName = oauth2User.getAttribute("name");
+    //     } else {
+    //         // 一般帳號直接用 username
+    //         displayName = authentication.getName();
+    //     }
+
+    //     List<String> selectedSlots = (List<String>) payload.get("selectedSlots");
+
+    //     if (!meetingStorage.containsKey(code)) {
+    //         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到會議");
+    //     }
+
+    //     selectionStorage
+    //             .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
+    //             .put(displayName, selectedSlots); // ✅ 存顯示名稱
+    // }
     @PostMapping("/{code}/selections")
-    public void submitSelections(
-            @PathVariable String code,
-            @RequestBody Map<String, Object> payload,
-            Authentication authentication) {
+public ResponseEntity<?> submitSelections(
+        @PathVariable String code,
+        @RequestBody Map<String, Object> payload,
+        Authentication authentication
+) {
+    MeetingDTO meeting = meetingStorage.get(code);
+    if (meeting == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body("找不到會議");
 
-        String displayName;
+    if (authentication == null)
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
 
-        // 判斷是否為 OAuth2 登入
-        if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
-            // Google 帳號的顯示名稱
-            displayName = oauth2User.getAttribute("name");
-        } else {
-            // 一般帳號直接用 username
-            displayName = authentication.getName();
-        }
+    String displayName;
+    if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+        displayName = oauth2User.getAttribute("name");
+    } else {
+        displayName = authentication.getName();
+    }
 
-        List<String> selectedSlots = (List<String>) payload.get("selectedSlots");
+    @SuppressWarnings("unchecked")
+        List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
 
-        if (!meetingStorage.containsKey(code)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "找不到會議");
+        Set<String> blocked = meeting.getBlockedSlots() != null ? meeting.getBlockedSlots() : Set.of();
+        List<String> illegal = selectedSlots.stream().filter(blocked::contains).toList();
+        if (!illegal.isEmpty()) {
+            return ResponseEntity.badRequest().body("包含不可選時段：" + illegal);
         }
 
         selectionStorage
                 .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
-                .put(displayName, selectedSlots); // ✅ 存顯示名稱
+                .put(displayName, selectedSlots);
+
+        return ResponseEntity.ok().build();
     }
 
+    // 小 DTO
+    static class BlockedSlotsDTO {
+        private List<String> blockedSlots;
+        public List<String> getBlockedSlots() { return blockedSlots; }
+        public void setBlockedSlots(List<String> blockedSlots) { this.blockedSlots = blockedSlots; }
+    }
+
+    @PostMapping("/{code}/blocked-slots")
+    public ResponseEntity<?> updateBlockedSlots(
+            @PathVariable String code,
+            @RequestBody BlockedSlotsDTO body,
+            Authentication authentication,
+            HttpServletRequest request
+    ) {
+        MeetingDTO meeting = meetingStorage.get(code);
+        if (meeting == null) return ResponseEntity.status(HttpStatus.NOT_FOUND).body("找不到會議");
+
+        String email = getUserEmail(authentication, request);
+        if (email == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
+        if (!email.equalsIgnoreCase(meeting.getCreatorEmail()))
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("只有建立者可以設定不可時段");
+
+        Set<String> incoming = new HashSet<>(Optional.ofNullable(body.getBlockedSlots()).orElse(List.of()));
+        meeting.setBlockedSlots(incoming); // 覆蓋保存
+        return ResponseEntity.ok().build();
+    }
 
     @GetMapping("/{code}/slot-stats")
     public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {

@@ -13,6 +13,7 @@ public class MeetingDTO {
     private List<String> timeSlots;
     private String creatorEmail;
     private List<String> invitedEmails;
+    private java.util.Set<String> blockedSlots = new java.util.HashSet<>();
 
     // 🧠 Getters & Setters
     public String getTitle() { return title; }
@@ -56,5 +57,12 @@ public class MeetingDTO {
 
     public void setInvitedEmails(List<String> invitedEmails) {
         this.invitedEmails = invitedEmails;
+    }
+
+    public java.util.Set<String> getBlockedSlots() { 
+    return blockedSlots; 
+    }
+    public void setBlockedSlots(java.util.Set<String> blockedSlots) { 
+        this.blockedSlots = blockedSlots != null ? blockedSlots : new java.util.HashSet<>(); 
     }
 }

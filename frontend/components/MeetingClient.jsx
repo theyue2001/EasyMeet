@@ -20,6 +20,14 @@ export default function Meeting({ code, initialMeetingData }) {
   const [selectedHosts, setSelectedHosts] = useState([]);
   const [authToken, setAuthToken] = useState(undefined); // undefined=尚未初始化完成
 
+  // 目前使用者與是否為建立者
+  const [currentUser, setCurrentUser] = useState(null);
+  const isOwner = currentUser && meetingData?.creatorEmail && currentUser.email === meetingData.creatorEmail;
+
+  // 封鎖（紅色）狀態
+  const [blocked, setBlocked] = useState(new Set());
+  const [blockedDirty, setBlockedDirty] = useState(false);
+
   useEffect(() => {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
     let tokenInHash = null;
@@ -34,23 +42,14 @@ export default function Meeting({ code, initialMeetingData }) {
     setAuthToken(tokenInHash || existing || null);
   }, []);
 
-  // 小工具：產 headers（有 token 才加 Authorization）
+  // 產 headers（有 token 才加 Authorization）
   const buildHeaders = (extra = {}) => {
     const h = { ...extra };
     if (authToken) h['Authorization'] = `Bearer ${authToken}`;
     return h;
   };
 
-  // 先從 sessionStorage 撈，沒有再用 localStorage
-  const pick = (store, keys) => {
-    if (!store) return null;
-    for (const k of keys) {
-      const v = store.getItem?.(k);
-      if (v) return v;
-    }
-    return null;
-  };
-
+  // 取得統計
   const loadStatistics = () => {
     if (authToken === undefined) return; // 等 token 初始化
     fetch(`${API_BASE}/api/meetings/${code}/slot-stats`, {
@@ -77,8 +76,25 @@ export default function Meeting({ code, initialMeetingData }) {
       .catch(err => console.error("取得統計資料失敗", err));
   };
 
-  // 獲取時間間格資訊
-   useEffect(() => {
+  // 拿目前使用者（判斷是否為建立者）
+  useEffect(() => {
+    if (authToken === undefined) return;
+    (async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/auth/user-info`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: buildHeaders(),
+        });
+        if (r.ok) setCurrentUser(await r.json());
+      } catch (e) {
+        console.error('取使用者失敗', e);
+      }
+    })();
+  }, [authToken]);
+
+  // 取得會議資訊（含 blockedSlots）
+  useEffect(() => {
     if (!code || authToken === undefined) return;
     fetch(`${API_BASE}/api/meetings/${code}`, {
       method: 'GET',
@@ -91,6 +107,7 @@ export default function Meeting({ code, initialMeetingData }) {
       })
       .then(data => {
         setMeetingData(data);
+        setBlocked(new Set(data.blockedSlots || [])); // 帶入紅格
         console.log("間格：", data.interval);
       })
       .catch(err => console.error(err));
@@ -100,6 +117,7 @@ export default function Meeting({ code, initialMeetingData }) {
     if (meetingData) loadStatistics();
   }, [meetingData]);
 
+  // 勾/取消一般可選時段
   const updateSlot = (slot, mode) => {
     setSelectedSlots(prev => {
       if (mode === 'add' && !prev.includes(slot)) return [...prev, slot];
@@ -107,8 +125,23 @@ export default function Meeting({ code, initialMeetingData }) {
       return prev;
     });
   };
-  
+
+  // 封鎖/解鎖（雙擊用）
+  const updateBlocked = (slot, mode) => {
+    setBlocked(prev => {
+      const ns = new Set(prev);
+      if (mode === 'add') ns.add(slot);
+      else if (mode === 'remove') ns.delete(slot);
+      return ns;
+    });
+    setBlockedDirty(true);
+    // 被封鎖就從個人選擇移除
+    setSelectedSlots(prev => prev.filter(s => s !== slot));
+  };
+
+  // 單擊/拖曳：單擊＝選擇、拖曳連選；紅格不可點（建立者需雙擊解除）
   const handleMouseDown = (slot) => {
+    if (blocked.has(slot)) return;
     const isSelected = selectedSlots.includes(slot);
     const mode = isSelected ? 'remove' : 'add';
     setDragMode(mode);
@@ -117,9 +150,9 @@ export default function Meeting({ code, initialMeetingData }) {
   };
 
   const handleMouseEnter = (slot) => {
-    if (isDragging && dragMode) {
-      updateSlot(slot, dragMode);
-    }
+    if (!isDragging || !dragMode) return;
+    if (blocked.has(slot)) return;
+    updateSlot(slot, dragMode);
   };
 
   const handleMouseUp = () => {
@@ -132,13 +165,49 @@ export default function Meeting({ code, initialMeetingData }) {
     return () => window.removeEventListener('mouseup', handleMouseUp);
   }, []);
 
+  // 雙擊：只有建立者可以封鎖/解鎖
+  const handleDoubleClick = (slot) => {
+    if (!isOwner) return;
+    const nowBlocked = blocked.has(slot);
+    const mode = nowBlocked ? 'remove' : 'add';
+    updateBlocked(slot, mode);
+  };
+
+  // 儲存封鎖時段
+  const saveBlocked = async () => {
+    if (!isOwner || authToken === undefined) return;
+    try {
+      const r = await fetch(`${API_BASE}/api/meetings/${code}/blocked-slots`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: buildHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ blockedSlots: Array.from(blocked) }),
+      });
+      if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+      setBlockedDirty(false);
+      alert('已更新不可時段');
+      loadStatistics();
+    } catch (e) {
+      console.error(e);
+      alert('更新不可時段失敗：' + e.message);
+    }
+  };
+
+  // 送出我的時段（自動排除紅格）
   const handleSubmit = () => {
     if (authToken === undefined) return;
+
+    const filtered = selectedSlots.filter(s => !blocked.has(s));
+    const dropped = selectedSlots.length - filtered.length;
+    if (dropped > 0) {
+      alert(`有 ${dropped} 個時段已被建立者標記為不可選，已自動移除。`);
+    }
+
     fetch(`${API_BASE}/api/meetings/${code}/selections`, {
       method: 'POST',
       credentials: 'include',
       headers: buildHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ selectedSlots })
+      body: JSON.stringify({ selectedSlots: filtered })
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
@@ -149,12 +218,10 @@ export default function Meeting({ code, initialMeetingData }) {
   };
 
   if (!meetingData) return ( 
-  <div className="fixed inset-0 flex items-center justify-center z-50" 
-    onClick={() => setIsLoginOpen(false)}> 
-    <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div> 
-    <div className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white" 
-    onClick={(e) => e.stopPropagation()} > 
-      <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p> 
+    <div className="fixed inset-0 flex items-center justify-center z-50" onClick={() => setIsLoginOpen(false)}> 
+      <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div> 
+      <div className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white" onClick={(e) => e.stopPropagation()} > 
+        <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p> 
         <div className="w-full mb-4 text-center"> 
           <button 
             onClick={() => window.location.href = googleAuthUrl(window.location.href)} 
@@ -165,8 +232,8 @@ export default function Meeting({ code, initialMeetingData }) {
             </div> 
           </button> 
         </div> 
-          <div> 
-            <button onClick={() => window.location.href = '/login'} 
+        <div> 
+          <button onClick={() => window.location.href = '/login'} 
             className="w-full border border-white text-white font-semibold py-2 px-4 rounded hover:bg-white hover:text-black transition" > 
             <div className="flex flex-col items-center leading-tight"> 
               <span className="text-base">使用 Email 登入 / 註冊</span> 
@@ -177,20 +244,20 @@ export default function Meeting({ code, initialMeetingData }) {
       </div> 
     </div>
   );
+
   const grouped = (meetingData?.timeSlots ?? []).reduce((acc, slot) => {
     const d = dayjs(slot).format('YYYY-MM-DD');
     acc[d] = acc[d] || [];
     acc[d].push(slot);
     return acc;
   }, {});
-
   const dates = Object.keys(grouped).sort();
 
   return (
     <>
       <div className="flex flex-col justify-center pt-4">
         <p className="flex justify-center text-sm font-semibold text-gray-500">會議名稱</p>
-        <h1 className="flex justify-center items-center text-3xl font-bold">{meetingData.title}</h1>
+        <h1 className="flex justify-center items-center text-3xl font-bold">EasyMeet</h1>
       </div>
 
       <div className="min-h-screen flex items-start justify-center gap-8 p-4">
@@ -209,7 +276,7 @@ export default function Meeting({ code, initialMeetingData }) {
               </tr>
             </thead>
             <tbody>
-              {grouped[dates[0]].map((_, rowIdx) => {
+              {grouped[dates[0]]?.map((_, rowIdx) => {
                 const timeLabel = dayjs(grouped[dates[0]][rowIdx]).format('HH:mm');
                 return (
                   <tr key={rowIdx}>
@@ -217,14 +284,30 @@ export default function Meeting({ code, initialMeetingData }) {
                     {dates.map(date => {
                       const slot = grouped[date][rowIdx];
                       const isSelected = selectedSlots.includes(slot);
+                      const isBlocked = blocked.has(slot);
+
+                      let cellClass = 'border select-none text-xs py-3 transition duration-100 ';
+                      if (isBlocked) {
+                        cellClass += isOwner
+                          ? 'bg-red-500 text-white cursor-pointer'
+                          : 'bg-red-500 text-white cursor-not-allowed';
+                      } else {
+                        cellClass += isSelected ? 'bg-green-500 text-white cursor-pointer'
+                                                : 'bg-white hover:bg-green-100 cursor-pointer';
+                      }
+
                       return (
                         <td
                           key={slot}
                           onMouseDown={() => handleMouseDown(slot)}
                           onMouseEnter={() => handleMouseEnter(slot)}
-                          className={`border cursor-pointer select-none text-xs py-3 transition duration-100 ${
-                            isSelected ? 'bg-green-500 text-white' : 'bg-white hover:bg-green-100'
-                          }`}
+                          onDoubleClick={() => handleDoubleClick(slot)}
+                          className={cellClass}
+                          title={
+                            isBlocked
+                              ? (isOwner ? '已封鎖：雙擊可解除' : '此時段不可選')
+                              : (isOwner ? '雙擊可封鎖' : '單擊選擇')
+                          }
                         />
                       );
                     })}
@@ -233,7 +316,19 @@ export default function Meeting({ code, initialMeetingData }) {
               })}
             </tbody>
           </table>
-          <div className="text-center mt-4">
+
+          {/* 底部按鈕列：左邊儲存、右邊送出 */}
+          <div className="mt-4 flex items-center justify-center gap-3">
+            {isOwner && (
+              <button
+                onClick={saveBlocked}
+                disabled={!blockedDirty}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
+                title={blockedDirty ? '送出更新' : '目前無變更'}
+              >
+                送出我的不合時段
+              </button>
+            )}
             <button
               onClick={handleSubmit}
               className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition"
@@ -241,6 +336,11 @@ export default function Meeting({ code, initialMeetingData }) {
               送出我的時段
             </button>
           </div>
+
+          {/* 小字說明放最底下 */}
+          <p className="mt-2 text-center text-xs text-gray-600">
+            （單擊＝選擇可參加時段；雙擊＝封鎖/解除封鎖〈僅建立者〉）
+          </p>
         </div>
 
         {/* 右側：統計區塊 */}
@@ -258,7 +358,7 @@ export default function Meeting({ code, initialMeetingData }) {
               </tr>
             </thead>
             <tbody>
-              {grouped[dates[0]].map((_, rowIdx) => {
+              {grouped[dates[0]]?.map((_, rowIdx) => {
                 const timeLabel = dayjs(grouped[dates[0]][rowIdx]).format('HH:mm');
                 return (
                   <tr key={rowIdx}>
@@ -267,26 +367,28 @@ export default function Meeting({ code, initialMeetingData }) {
                       const slot = grouped[date][rowIdx];
                       const users = slotUsers[slot] || [];
                       const count = users.length;
-                      const bgColor =
-                        maxCount > 0
-                          ? count >= maxCount * 0.8
-                            ? 'bg-green-500 text-white'
-                            : count >= maxCount * 0.5
-                            ? 'bg-green-300'
-                            : count > 0
-                            ? 'bg-green-100'
-                            : 'bg-white'
-                          : 'bg-white';
+                      const isBlocked = blocked.has(slot);
+
+                      const bgColor = isBlocked
+                        ? 'bg-red-200 text-red-900'
+                        : (maxCount > 0
+                            ? (count >= maxCount * 0.8 ? 'bg-green-500 text-white'
+                              : count >= maxCount * 0.5 ? 'bg-green-300'
+                              : count > 0 ? 'bg-green-100'
+                              : 'bg-white')
+                            : 'bg-white');
 
                       return (
                         <td
                           key={slot}
                           className={`border px-2 py-1 text-center cursor-pointer transition duration-100 ${bgColor}`}
                           onClick={() =>
-                            count > 0 && (setClickedSlot({ slot, users, count, displayTime: `${dayjs(date).format('MMM D (ddd)')} ${timeLabel}` }), setStep("slotInfo"))
+                            (isBlocked || count >= 0) &&
+                            (setClickedSlot({ slot, users, count, displayTime: `${dayjs(date).format('MMM D (ddd)')} ${timeLabel}` }), setStep("slotInfo"))
                           }
+                          title={isBlocked ? '此時段已被封鎖' : undefined}
                         >
-                          {count > 0 ? count : ''}
+                          {isBlocked ? '🔒' : (count > 0 ? count : '')}
                         </td>
                       );
                     })}
@@ -307,7 +409,6 @@ export default function Meeting({ code, initialMeetingData }) {
               border border-white/40 shadow-lg ring-1 ring-white/10 text-blue-600 items-center text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* step 1️⃣ 時段資訊 */}
             {step === "slotInfo" && (
               <>
                 <h2 className="text-lg font-semibold mb-4">時段資訊</h2>
@@ -326,7 +427,6 @@ export default function Meeting({ code, initialMeetingData }) {
               </>
             )}
 
-            {/* step 2️⃣ 選擇平台 */}
             {step === "selectPlatform" && (
               <>
                 <h2 className="text-lg font-semibold mb-4 text-center">選擇會議平台</h2>
@@ -346,14 +446,12 @@ export default function Meeting({ code, initialMeetingData }) {
                     </button>
                   ))}
                 </div>
-                {/* 返回鍵 */}
                 <div className='absolute top-1 left-8 text-2xl'>
-                <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                  <button onClick={() => setStep("slotInfo")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                 </div>
               </>
             )}
 
-            {/* step 3️⃣ 選擇主持人 */}
             {step === "selectHost" && (
               <>
                 <h2 className="text-lg font-semibold mb-4">選擇主持人</h2>
@@ -362,12 +460,10 @@ export default function Meeting({ code, initialMeetingData }) {
                   {clickedSlot.users.map((u, i) => (
                     <button
                       key={i}
-                       onClick={() => {
+                      onClick={() => {
                         if (selectedHosts.includes(u)) {
-                          // 已選 → 移除
                           setSelectedHosts(selectedHosts.filter(h => h !== u));
                         } else {
-                          // 未選 → 加入
                           setSelectedHosts([...selectedHosts, u]);
                         }
                       }}
@@ -380,12 +476,12 @@ export default function Meeting({ code, initialMeetingData }) {
                 </div>
                 <div className="flex justify-center mt-4">
                   <div className='absolute top-1.5 left-8 text-2xl'>
-                  <button onClick={() => setStep("selectPlatform")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
+                    <button onClick={() => setStep("selectPlatform")} className="mt-4 text-gray-600 hover:text-black">&lt;</button>
                   </div>
                   <button
                     onClick={async () => {
                       try {
-                        if (authToken === undefined) return; // 等 token 初始化
+                        if (authToken === undefined) return;
 
                         const startIso = dayjs(clickedSlot.slot).toISOString();
                         const endIso   = dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString();
@@ -443,7 +539,6 @@ export default function Meeting({ code, initialMeetingData }) {
                           meetLink = data.joinUrl;
                         }
 
-                        // ✅ 發通知：帶 Authorization；給後端 ISO 時間（同時帶顯示用字串）
                         const n = await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
                           method: "POST",
                           credentials: "include",
@@ -454,9 +549,9 @@ export default function Meeting({ code, initialMeetingData }) {
                             meetingCode: code,
                             meetingTitle: meetingData.title,
                             platform: selectedPlatform,
-                            startTime: startIso,                 // 後端 parse 用
+                            startTime: startIso,
                             endTime: endIso,
-                            startTimeText: clickedSlot.displayTime, // 給你信件或 UI 顯示
+                            startTimeText: clickedSlot.displayTime,
                             meetLink
                           })
                         });
@@ -465,7 +560,7 @@ export default function Meeting({ code, initialMeetingData }) {
                           throw new Error(`${n.status} ${await n.text()}`);
                         }
 
-                        alert("通知已發送！");
+                        // alert("通知已發送！");
                         setClickedSlot(null);
                       } catch (e) {
                         console.error(e);
