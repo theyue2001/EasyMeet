@@ -73,8 +73,9 @@ public class JwtFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 未認證
+            // response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 未認證
         }
+        filterChain.doFilter(request, response);
     }
 
     private boolean shouldSkip(String path) {
