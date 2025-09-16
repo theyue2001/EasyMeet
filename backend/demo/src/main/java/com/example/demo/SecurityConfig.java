@@ -5,7 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -92,33 +91,22 @@ public class SecurityConfig {
             )
             .csrf(cs -> cs.disable())
             .authorizeHttpRequests(auth -> auth
-            // 開放的 API
-            .requestMatchers(
-                "/api/auth/send-code",
-                "/api/auth/verify-code",
-                "/api/auth/logout",
-                "/api/logout"
-            ).permitAll()
-            .requestMatchers(HttpMethod.GET,
-                "/api/meetings/*",
-                "/api/meetings/*/slot-stats"
-            ).permitAll()
+                .requestMatchers(
+                    "/api/auth/send-code",
+                    "/api/auth/verify-code",
+                    "/api/meetings/**",
+                    "/api/zoom/**",
+                    "/api/auth/logout",
+                    "/api/logout"
+                ).permitAll()
+                .requestMatchers("/api/**").authenticated()
+                .anyRequest().permitAll()
+            )
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .logout(Customizer.withDefaults());
 
-            // 需要登入的 API（你要保護的）
-            .requestMatchers(HttpMethod.POST,
-                "/api/meetings/*/selections",
-                "/api/meetings/*/notify"
-            ).authenticated()
-
-            // 視需求：Zoom/Calendar 是否要登入
-            .requestMatchers("/api/zoom/**").authenticated()
-
-            .anyRequest().permitAll()
-        )
-        .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
-
-    return http.build();
-}
+        return http.build();
+    }
 
     // 自訂 OAuth2 Authorization Request：強制每次選帳號
     private OAuth2AuthorizationRequestResolver customAuthorizationRequestResolver(
