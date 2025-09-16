@@ -18,6 +18,28 @@ export default function Meeting({ code, initialMeetingData }) {
   const [step, setStep] = useState("slotInfo");
   const [selectedPlatform, setSelectedPlatform] = useState(null);
   const [selectedHosts, setSelectedHosts] = useState([]);
+  const [authToken, setAuthToken] = useState(undefined); // undefined=尚未初始化完成
+
+  useEffect(() => {
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    let tokenInHash = null;
+    if (hash && hash.includes('token=')) {
+      tokenInHash = new URLSearchParams(hash.slice(1)).get('token');
+      if (tokenInHash) {
+        sessionStorage.setItem('jwt', tokenInHash);
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
+    const existing = typeof window !== 'undefined' ? sessionStorage.getItem('jwt') : null;
+    setAuthToken(tokenInHash || existing || null);
+  }, []);
+
+  // 小工具：產 headers（有 token 才加 Authorization）
+  const buildHeaders = (extra = {}) => {
+    const h = { ...extra };
+    if (authToken) h['Authorization'] = `Bearer ${authToken}`;
+    return h;
+  };
 
   // 先從 sessionStorage 撈，沒有再用 localStorage
   const pick = (store, keys) => {
@@ -29,24 +51,20 @@ export default function Meeting({ code, initialMeetingData }) {
     return null;
   };
 
-  const getJwt = () =>
-    typeof window !== 'undefined'
-      ? (pick(sessionStorage, ['jwt','token','access_token']) ??
-        pick(localStorage,   ['jwt','token','access_token']))
-      : null;
-
-
-  // 載入統計資料
   const loadStatistics = () => {
-    const jwt = getJwt();
-    const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
-  
+    if (authToken === undefined) return; // 等 token 初始化
     fetch(`${API_BASE}/api/meetings/${code}/slot-stats`, {
       method: 'GET',
       credentials: 'include',
-      headers: authHeaders
+      headers: buildHeaders(),
     })
-      .then(res => res.json())
+      .then(async (res) => {
+        if (!res.ok) {
+          if (res.status === 401) setIsLoginOpen(true);
+          throw new Error(`${res.status} ${await res.text()}`);
+        }
+        return res.json();
+      })
       .then(data => {
         setSlotCounts(data);
         const counts = Object.values(data).map(v => v.count);
@@ -60,18 +78,23 @@ export default function Meeting({ code, initialMeetingData }) {
   };
 
   // 獲取時間間格資訊
-  useEffect(() => {
+   useEffect(() => {
+    if (!code || authToken === undefined) return;
     fetch(`${API_BASE}/api/meetings/${code}`, {
       method: 'GET',
       credentials: 'include',
+      headers: buildHeaders(),
     })
-    .then(res => res.json())
-    .then(data => {
-      setMeetingData(data);
-      console.log("間格：", data.interval);
-    })
-    .catch(err => console.error(err));
-  }, [code]);
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+        return res.json();
+      })
+      .then(data => {
+        setMeetingData(data);
+        console.log("間格：", data.interval);
+      })
+      .catch(err => console.error(err));
+  }, [code, authToken]);
 
   useEffect(() => {
     if (meetingData) loadStatistics();
@@ -110,17 +133,15 @@ export default function Meeting({ code, initialMeetingData }) {
   }, []);
 
   const handleSubmit = () => {
-    const jwt = getJwt();
-    const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
-
+    if (authToken === undefined) return;
     fetch(`${API_BASE}/api/meetings/${code}/selections`, {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      headers: buildHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ selectedSlots })
     })
-      .then(res => {
-        if (!res.ok) throw new Error("提交失敗");
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
         return res.text();
       })
       .then(() => loadStatistics())
@@ -364,92 +385,85 @@ export default function Meeting({ code, initialMeetingData }) {
                   <button
                     onClick={async () => {
                       try {
+                        if (authToken === undefined) return; // 等 token 初始化
+
+                        const startIso = dayjs(clickedSlot.slot).toISOString();
+                        const endIso   = dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString();
                         let meetLink = null;
-                        const jwt = getJwt();
-                        const authHeaders = jwt ? { Authorization: `Bearer ${jwt}` } : {};
 
                         if (selectedPlatform === "Google Meet") {
-                          // 呼叫後端建立 Google Calendar 事件
-                          const calendarRes = await fetch(`${API_BASE}/api/calendar/events`, {  
+                          const r = await fetch(`${API_BASE}/api/calendar/events`, {
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json", ...authHeaders },
+                            headers: buildHeaders({ "Content-Type": "application/json" }),
                             body: JSON.stringify({
                               title: meetingData.title,
-                              start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              start: startIso,
+                              end: endIso,
                               emails: clickedSlot.users
                             })
                           });
-
-                          if (!calendarRes.ok) {
-                            throw new Error("建立 Google 事件失敗");
-                          }
-
-                          const calendarData = await calendarRes.json();
-                          meetLink = calendarData.meetLink; // 後端回傳的 hangoutLink
+                          if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+                          const data = await r.json();
+                          meetLink = data.meetLink;
                         }
 
-                         if (selectedPlatform === "Zoom") {
-                          // 呼叫後端建立 Zoom 會議
-                          const zoomRes = await fetch(`${API_BASE}/api/zoom/meetings`, {
+                        if (selectedPlatform === "Zoom") {
+                          const r = await fetch(`${API_BASE}/api/zoom/meetings`, {
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json", ...authHeaders },
+                            headers: buildHeaders({ "Content-Type": "application/json" }),
                             body: JSON.stringify({
                               title: meetingData.title,
-                              start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
+                              start: startIso,
+                              end: endIso,
                               emails: clickedSlot.users,
                               invitedEmails: clickedSlot.users
                             })
                           });
-
-                          if (!zoomRes.ok) {
-                            throw new Error("建立 Zoom 會議失敗");
-                          }
-
-                          const zoomData = await zoomRes.json();
-                          meetLink = zoomData.join_url; // 後端回傳的 Zoom join_url
+                          if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+                          const data = await r.json();
+                          meetLink = data.join_url;
                         }
 
                         if (selectedPlatform === "Microsoft Teams") {
-                          const teamsRes = await fetch(`${API_BASE}/api/teams/meetings`, {
+                          const r = await fetch(`${API_BASE}/api/teams/meetings`, {
                             method: "POST",
                             credentials: "include",
-                            headers: { "Content-Type": "application/json", ...authHeaders },
+                            headers: buildHeaders({ "Content-Type": "application/json" }),
                             body: JSON.stringify({
                               title: meetingData.title,
-                              start: dayjs(clickedSlot.slot).toISOString(),
-                              end: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").toISOString(),
-                              emails: clickedSlot.users,
-                              //accessToken: msAccessToken  // Microsoft 登入後拿到的 OAuth token
+                              start: startIso,
+                              end: endIso,
+                              emails: clickedSlot.users
                             })
                           });
-
-                          if (!teamsRes.ok) {
-                            throw new Error("建立 Teams 會議失敗");
-                          }
-
-                          const teamsData = await teamsRes.json();
-                          meetLink = teamsData.joinUrl;
+                          if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+                          const data = await r.json();
+                          meetLink = data.joinUrl;
                         }
-                        // 再呼叫通知 API
-                        await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
+
+                        // ✅ 發通知：帶 Authorization；給後端 ISO 時間（同時帶顯示用字串）
+                        const n = await fetch(`${API_BASE}/api/meetings/${code}/notify`, {
                           method: "POST",
                           credentials: "include",
-                          headers: { "Content-Type": "application/json", ...authHeaders },
+                          headers: buildHeaders({ "Content-Type": "application/json" }),
                           body: JSON.stringify({
                             host: selectedHosts.join(", "),
                             emails: clickedSlot.users,
                             meetingCode: code,
                             meetingTitle: meetingData.title,
                             platform: selectedPlatform,
-                            startTime: clickedSlot.displayTime,
-                            endTime: dayjs(clickedSlot.slot).add(meetingData.interval, "minute").format("HH:mm"),
-                            meetLink: meetLink
+                            startTime: startIso,                 // 後端 parse 用
+                            endTime: endIso,
+                            startTimeText: clickedSlot.displayTime, // 給你信件或 UI 顯示
+                            meetLink
                           })
                         });
+                        if (!n.ok) {
+                          if (n.status === 401) setIsLoginOpen(true);
+                          throw new Error(`${n.status} ${await n.text()}`);
+                        }
 
                         alert("通知已發送！");
                         setClickedSlot(null);

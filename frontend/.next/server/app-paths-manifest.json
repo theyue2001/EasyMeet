@@ -1,5 +1,4 @@
 {
   "/page": "app/page.js",
-  "/Login/page": "app/Login/page.js",
-  "/VerifyCode/page": "app/VerifyCode/page.js"
+  "/Login/page": "app/Login/page.js"
 }
