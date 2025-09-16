@@ -35,7 +35,7 @@ public class JwtFilter extends OncePerRequestFilter {
             "/api/auth/verify-code",
             "/error",
             "/favicon.ico",
-            "/api/meetings",
+            // "/api/meetings",
     };
 
     @Override
@@ -74,6 +74,8 @@ public class JwtFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
+            System.err.println("[JWT] parse failed, path=" + request.getServletPath() + 
+                       ", msg=" + e.getClass().getSimpleName() + ": " + e.getMessage());
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED); // 401 未認證
         }
     }
