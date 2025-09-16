@@ -9,6 +9,7 @@ import com.example.demo.dto.ConfirmMeetingDTO;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+//👉 所有 API 路徑都會以 /api/auth 開頭。
 @RequestMapping("/api/meetings")
 public class ConfirmMeetingController {
     
