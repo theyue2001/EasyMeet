@@ -34,7 +34,8 @@ public class JwtFilter extends OncePerRequestFilter {
             "/api/auth/send-code",
             "/api/auth/verify-code",
             "/error",
-            "/favicon.ico"
+            "/favicon.ico",
+            "/api/meetings",
     };
 
     @Override

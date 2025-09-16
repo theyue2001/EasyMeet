@@ -96,7 +96,8 @@ public class SecurityConfig {
                     "/api/meetings/**",
                     "/api/zoom/**",
                     "/api/auth/logout",
-                    "/api/logout"
+                    "/api/logout",
+                    "/api/meetings"
                 ).permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()
