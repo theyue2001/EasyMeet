@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -83,6 +84,7 @@ public class SecurityConfig {
     @Order(2)
     public SecurityFilterChain apiChain(HttpSecurity http) throws Exception {
         http
+            .securityMatcher("/api/**")
             .cors(c -> c.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
@@ -90,22 +92,33 @@ public class SecurityConfig {
             )
             .csrf(cs -> cs.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/api/auth/send-code",
-                    "/api/auth/verify-code",
-                    "/api/meetings/**",
-                    "/api/zoom/**",
-                    "/api/auth/logout",
-                    "/api/logout"
-                ).permitAll()
-                .requestMatchers("/api/**").authenticated()
-                .anyRequest().permitAll()
-            )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-            .logout(Customizer.withDefaults());
+            // 開放的 API
+            .requestMatchers(
+                "/api/auth/send-code",
+                "/api/auth/verify-code",
+                "/api/auth/logout",
+                "/api/logout"
+            ).permitAll()
+            .requestMatchers(HttpMethod.GET,
+                "/api/meetings/*",
+                "/api/meetings/*/slot-stats"
+            ).permitAll()
 
-        return http.build();
-    }
+            // 需要登入的 API（你要保護的）
+            .requestMatchers(HttpMethod.POST,
+                "/api/meetings/*/selections",
+                "/api/meetings/*/notify"
+            ).authenticated()
+
+            // 視需求：Zoom/Calendar 是否要登入
+            .requestMatchers("/api/zoom/**").authenticated()
+
+            .anyRequest().permitAll()
+        )
+        .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+
+    return http.build();
+}
 
     // 自訂 OAuth2 Authorization Request：強制每次選帳號
     private OAuth2AuthorizationRequestResolver customAuthorizationRequestResolver(
