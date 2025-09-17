@@ -8,8 +8,10 @@ export default function Header({ initialUser }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [authToken, setAuthToken] = useState(undefined);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const menuRef = useRef(null);
+  // const menuRef = useRef(null);
   const router = useRouter();
+  const dropdownRef = useRef(null);   // 取代原本 menuRef 的用途（桌面頭像下拉）
+  const mobileMenuRef = useRef(null); // ✅ 新增：手機下拉
 
   // 1) 先處理 #token，並設定 authToken
   useEffect(() => {
@@ -49,13 +51,17 @@ export default function Header({ initialUser }) {
 
   // 點擊外部關閉選單
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
+    function handleClickOutside(e) {
+      const t = e.target;
+      const inDesktopDropdown = dropdownRef.current?.contains(t);
+      const inMobileMenu = mobileMenuRef.current?.contains(t);
+      if (!inDesktopDropdown && !inMobileMenu) {
         setIsMenuOpen(false);
       }
     }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    // 用 click（不要用 mousedown）
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
   // 導航功能
@@ -123,7 +129,7 @@ export default function Header({ initialUser }) {
             </button>
 
             {user ? (
-              <div className="relative" ref={menuRef}>
+              <div className="relative" ref={dropdownRef}>
                 <img
                   src={user.picture}
                   alt="avatar"
@@ -177,6 +183,7 @@ export default function Header({ initialUser }) {
         {/* 手機版下拉選單 */}
         {isMenuOpen && (
           <div
+            ref={mobileMenuRef} // ✅ 新增
             className="absolute right-4 top-[60px] w-48 bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 rounded-lg flex flex-col z-50 md:hidden animate-slideDown pointer-events-auto text-black font-bold"
           >
             <button
