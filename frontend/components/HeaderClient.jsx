@@ -1,17 +1,18 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { API_BASE, googleAuthUrl } from "../utils/api";
+import { API_BASE } from "../utils/api";
 
 export default function Header({ initialUser }) {
   const [user, setUser] = useState(initialUser);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [authToken, setAuthToken] = useState(undefined);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  // const menuRef = useRef(null);
+
+  const dropdownRef = useRef(null);    // 桌面版頭像下拉
+  const mobileMenuRef = useRef(null);  // 手機版下拉
+  const togglerRef = useRef(null);     // ☰ 按鈕
   const router = useRouter();
-  const dropdownRef = useRef(null);   // 取代原本 menuRef 的用途（桌面頭像下拉）
-  const mobileMenuRef = useRef(null); // ✅ 新增：手機下拉
 
   // 1) 先處理 #token，並設定 authToken
   useEffect(() => {
@@ -25,12 +26,12 @@ export default function Header({ initialUser }) {
       }
     }
     const existing = typeof window !== 'undefined' ? sessionStorage.getItem('jwt') : null;
-    setAuthToken(tokenInHash || existing || null); // ⬅️ 到這裡才算初始化完成
+    setAuthToken(tokenInHash || existing || null);
   }, []);
 
   // 2) token 準備好再打 /user-info
   useEffect(() => {
-    if (authToken === undefined) return; // ⬅️ 等初始化完成
+    if (authToken === undefined) return;
     (async () => {
       try {
         const headers = {};
@@ -47,24 +48,23 @@ export default function Header({ initialUser }) {
         console.error('取使用者失敗', e);
       }
     })();
-  }, [authToken]); // 只在 token 初始化後（null 或字串）觸發
+  }, [authToken]);
 
-  // 點擊外部關閉選單
+  // 點外面關閉（同時考慮桌面/手機兩個選單 & ☰ 按鈕；用 click）
   useEffect(() => {
     function handleClickOutside(e) {
       const t = e.target;
       const inDesktopDropdown = dropdownRef.current?.contains(t);
       const inMobileMenu = mobileMenuRef.current?.contains(t);
-      if (!inDesktopDropdown && !inMobileMenu) {
-        setIsMenuOpen(false);
-      }
+      const inToggler = togglerRef.current?.contains(t);
+      if (inDesktopDropdown || inMobileMenu || inToggler) return;
+      setIsMenuOpen(false);
     }
-    // 用 click（不要用 mousedown）
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  // 導航功能
+  // 導航
   const handleGoHome = () => router.push('/');
   const handleGoMyMeetingTime = () => router.push('/meetingtime');
   const handleGoCreateMeeting = () => router.push('/CreateMeetingPage');
@@ -81,7 +81,7 @@ export default function Header({ initialUser }) {
     } catch (error) {
       console.error('登出失敗:', error);
     } finally {
-      sessionStorage.removeItem('jwt');   // ⭐ 清掉 Bearer
+      sessionStorage.removeItem('jwt');
       setAuthToken(null);
       setUser(null);
       window.location.href = '/';
@@ -96,19 +96,21 @@ export default function Header({ initialUser }) {
   return (
     <>
       {/* 頂部 Header */}
-      <div className="w-full relative">
+      <div className="w-full relative z-[60]">
         <div className="flex items-center justify-between py-4 px-6 md:px-10 pointer-events-auto">
-          <button
-            onClick={handleGoHome}
-            className="text-2xl md:text-3xl font-bold"
-          >
+          <button onClick={handleGoHome} className="text-2xl md:text-3xl font-bold">
             EasyMeet.
           </button>
 
           {/* 📱 漢堡按鈕 (手機版) */}
           <button
-            className="md:hidden text-3xl"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            ref={togglerRef}
+            aria-label="開啟選單"
+            className="md:hidden text-3xl p-2 rounded-lg relative z-[70]"
+            onClick={(e) => {
+              e.stopPropagation();           // 避免冒泡被外層 listener 關掉
+              setIsMenuOpen(v => !v);
+            }}
           >
             ☰
           </button>
@@ -121,10 +123,7 @@ export default function Header({ initialUser }) {
             <button onClick={handleGoAiScheduling} className="hover:text-blue-600">
               AI 協助排程
             </button>
-            <button
-              onClick={handleGoCreateMeeting}
-              className="text-blue-700 font-bold hover:text-blue-600"
-            >
+            <button onClick={handleGoCreateMeeting} className="text-blue-700 font-bold hover:text-blue-600">
               建立會議
             </button>
 
@@ -137,13 +136,9 @@ export default function Header({ initialUser }) {
                   onClick={() => setIsMenuOpen(!isMenuOpen)}
                 />
                 {isMenuOpen && (
-                  <div className="absolute right-0 mt-3 w-72 bg-white/10 backdrop-blur-md rounded-xl p-4 text-white z-50">
+                  <div className="absolute right-0 mt-3 w-72 bg-white/10 backdrop-blur-md rounded-xl p-4 text-white z-[80]">
                     <div className="flex items-center mb-4 space-x-3">
-                      <img
-                        src={user.picture}
-                        alt="avatar"
-                        className="w-10 h-10 rounded-full"
-                      />
+                      <img src={user.picture} alt="avatar" className="w-10 h-10 rounded-full" />
                       <div>
                         <div className="font-semibold">{user.name || '使用者'}</div>
                         <div className="text-xs">{user.email}</div>
@@ -170,52 +165,38 @@ export default function Header({ initialUser }) {
                 )}
               </div>
             ) : (
-              <button
-                onClick={() => setIsLoginOpen(true)}
-                className="text-blue-700 font-bold"
-              >
+              <button onClick={() => setIsLoginOpen(true)} className="text-blue-700 font-bold">
                 登入 / 註冊
               </button>
             )}
           </div>
         </div>
 
+        {/* ✅ 手機版：全畫面遮罩（點空白處關閉） */}
+        {isMenuOpen && <div className="fixed inset-0 z-40 md:hidden" onClick={() => setIsMenuOpen(false)} />}
+
         {/* 手機版下拉選單 */}
         {isMenuOpen && (
           <div
-            ref={mobileMenuRef} // ✅ 新增
+            ref={mobileMenuRef}
+            onClick={(e) => e.stopPropagation()}
             className="absolute right-4 top-[60px] w-48 bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 rounded-lg flex flex-col z-50 md:hidden animate-slideDown pointer-events-auto text-black font-bold"
           >
-            <button
-              onClick={handleGoMyMeetingTime}
-              className="px-4 py-2 hover:bg-white/10 text-left"
-            >
+            <button onClick={handleGoMyMeetingTime} className="px-4 py-3 hover:bg-white/10 text-left">
               我的會議
             </button>
-            <button
-              onClick={handleGoAiScheduling}
-              className="px-4 py-2 hover:bg-white/10 text-left"
-            >
+            <button onClick={handleGoAiScheduling} className="px-4 py-3 hover:bg-white/10 text-left">
               AI 協助排程
             </button>
-            <button
-              onClick={handleGoCreateMeeting}
-              className="px-4 py-2 font-bold hover:bg-white/10 text-left"
-            >
+            <button onClick={handleGoCreateMeeting} className="px-4 py-3 font-bold hover:bg-white/10 text-left">
               建立會議
             </button>
             {user ? (
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 hover:bg-white/10 text-left"
-              >
+              <button onClick={handleLogout} className="px-4 py-3 hover:bg-white/10 text-left">
                 登出
               </button>
             ) : (
-              <button
-                onClick={() => setIsLoginOpen(true)}
-                className="px-4 py-2 hover:bg-white/10 text-left"
-              >
+              <button onClick={() => setIsLoginOpen(true)} className="px-4 py-3 hover:bg-white/10 text-left">
                 登入 / 註冊
               </button>
             )}
@@ -223,8 +204,8 @@ export default function Header({ initialUser }) {
         )}
       </div>
 
-      {/* 跑馬燈 */}
-      <div className="bg-blue-700 text-white overflow-hidden rounded-full mx-6 md:mx-8 py-3 px-4 mt-[5px]">
+      {/* 跑馬燈：不吃點擊、層級低於 Header */}
+      <div className="bg-blue-700 text-white overflow-hidden rounded-full mx-6 md:mx-8 py-3 px-4 mt-[5px] relative z-[10] pointer-events-none">
         <div className="flex whitespace-nowrap animate-marquee">
           <div className="flex items-center gap-2 px-64">
             <span className="font-bold">注意 ! 🔥</span>
@@ -239,31 +220,24 @@ export default function Header({ initialUser }) {
 
       {/* 登入彈窗 */}
       {isLoginOpen && !user && (
-        <div
-          className="fixed inset-0 flex items-center justify-center z-50"
-          onClick={() => setIsLoginOpen(false)}
-        >
-          <div className="absolute inset-0 bg-black bg-opacity-30 backdrop-blur-sm"></div>
+        <div className="fixed inset-0 flex items-center justify-center z-[90]" onClick={() => setIsLoginOpen(false)}>
+          <div className="absolute inset-0 bg-black/30 backdrop-blur-sm"></div>
           <div
-            className="relative z-50 w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
+            className="relative z-[95] w-[320px] p-6 rounded-[20px] bg-white/5 backdrop-blur-[10px] border border-white/40 shadow-[0_4px_30px_rgba(0,0,0,0.1)] ring-1 ring-white/10 text-white"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-lg font-semibold text-center mb-4">
-              請選擇您的登入方式
-            </p>
-            <div className="w-full mb-4 text-center">
+            <p className="text-lg font-semibold text-center mb-4">請選擇您的登入方式</p>
+            <div className="w-full mb-4 text中心">
               <button
                 onClick={() => {
-                    const redirect = encodeURIComponent(window.location.href);
-                      window.location.href = `${API_BASE}/api/auth/login/google?redirect_uri=${redirect}`;
-                    }}
+                  const redirect = encodeURIComponent(window.location.href);
+                  window.location.href = `${API_BASE}/api/auth/login/google?redirect_uri=${redirect}`;
+                }}
                 className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
               >
                 <div className="flex flex-col items-center leading-tight">
                   <span className="text-base">使用 Google 登入</span>
-                  <span className="text-xs text-gray-200 font-normal">
-                    Sign in with Google
-                  </span>
+                  <span className="text-xs text-gray-200 font-normal">Sign in with Google</span>
                 </div>
               </button>
             </div>
@@ -274,9 +248,7 @@ export default function Header({ initialUser }) {
               >
                 <div className="flex flex-col items-center leading-tight">
                   <span className="text-base">使用 Email 登入 / 註冊</span>
-                  <span className="text-xs text-gray-300 font-normal">
-                    Sign in or register with Email
-                  </span>
+                  <span className="text-xs text-gray-300 font-normal">Sign in or register with Email</span>
                 </div>
               </button>
             </div>
@@ -285,29 +257,15 @@ export default function Header({ initialUser }) {
       )}
 
       <style jsx>{`
-        .animate-marquee {
-          animation: marquee 15s linear infinite;
-        }
+        .animate-marquee { animation: marquee 15s linear infinite; }
         @keyframes marquee {
-          0% {
-            transform: translateX(100%);
-          }
-          100% {
-            transform: translateX(-100%);
-          }
+          0% { transform: translateX(100%); }
+          100% { transform: translateX(-100%); }
         }
-        .animate-slideDown {
-          animation: slideDown 0.2s ease-out;
-        }
+        .animate-slideDown { animation: slideDown 0.2s ease-out; }
         @keyframes slideDown {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(-10px); }
+          to   { opacity: 1; transform: translateY(0); }
         }
       `}</style>
     </>

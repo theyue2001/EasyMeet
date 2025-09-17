@@ -9,7 +9,7 @@ const AiSpline = () => {
       {/* 強制填滿整個畫面 */}
       <div className="absolute inset-0">
         <Spline
-          scene="https://prod.spline.design/KyXEIuoqlT-WQHyg/scene.splinecode"
+          scene="https://prod.spline.design/9tet7tlJrBMycbTj/scene.splinecode"
           className="!w-full !h-full"
         />
       </div>
