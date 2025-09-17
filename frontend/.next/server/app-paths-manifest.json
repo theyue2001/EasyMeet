@@ -1,5 +1,4 @@
 {
-  "/meeting/[code]/page": "app/meeting/[code]/page.js",
-  "/page": "app/page.js",
-  "/CreateMeetingPage/page": "app/CreateMeetingPage/page.js"
+  "/AiSchedulingPage/page": "app/AiSchedulingPage/page.js",
+  "/page": "app/page.js"
 }

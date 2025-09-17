@@ -7,12 +7,12 @@ const AiSpline = () => {
     <div className="relative w-full h-screen overflow-hidden">
 
       {/* 強制填滿整個畫面 */}
-      {/* <div className="absolute inset-0">
+      <div className="absolute inset-0">
         <Spline
-          scene="https://prod.spline.design/EbzxU04NNCkEHEdu/scene.splinecode"
+          scene="https://prod.spline.design/KyXEIuoqlT-WQHyg/scene.splinecode"
           className="!w-full !h-full"
         />
-      </div> */}
+      </div>
     </div>
   );
 };
