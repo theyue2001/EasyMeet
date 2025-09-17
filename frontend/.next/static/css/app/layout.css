@@ -1845,6 +1845,9 @@ video {
 .table {
   display: table;
 }
+.grid {
+  display: grid;
+}
 .hidden {
   display: none;
 }
@@ -1866,11 +1869,26 @@ video {
 .h-screen {
   height: 100vh;
 }
+.h-\[64vh\] {
+  height: 64vh;
+}
+.h-\[100svh\] {
+  height: 100svh;
+}
+.h-\[calc\(100svh-64px\)\] {
+  height: calc(100svh - 64px);
+}
+.h-full {
+  height: 100%;
+}
 .max-h-40 {
   max-height: 10rem;
 }
 .min-h-screen {
   min-height: 100vh;
+}
+.min-h-\[420px\] {
+  min-height: 420px;
 }
 .\!w-full {
   width: 100% !important;
@@ -1964,6 +1982,15 @@ video {
 .animate-marquee {
   animation: marquee 20s linear infinite;
 }
+@keyframes pulse {
+
+  50% {
+    opacity: .5;
+  }
+}
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
 .cursor-grab {
   cursor: grab;
 }
@@ -1989,6 +2016,9 @@ video {
 }
 .flex-wrap {
   flex-wrap: wrap;
+}
+.place-items-center {
+  place-items: center;
 }
 .items-start {
   align-items: flex-start;
@@ -2189,6 +2219,9 @@ video {
 }
 .bg-white\/60 {
   background-color: rgb(255 255 255 / 0.6);
+}
+.bg-black\/5 {
+  background-color: rgb(0 0 0 / 0.05);
 }
 .bg-opacity-30 {
   --tw-bg-opacity: 0.3;
@@ -2458,6 +2491,9 @@ video {
 }
 .opacity-100 {
   opacity: 1;
+}
+.opacity-70 {
+  opacity: 0.7;
 }
 .shadow {
   --tw-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
@@ -2844,6 +2880,10 @@ html.dark input::-webkit-calendar-picker-indicator {
 
 @media (min-width: 640px) {
 
+  .sm\:h-\[70vh\] {
+    height: 70vh;
+  }
+
   .sm\:px-6 {
     padding-left: 1.5rem;
     padding-right: 1.5rem;
@@ -2851,6 +2891,10 @@ html.dark input::-webkit-calendar-picker-indicator {
 }
 
 @media (min-width: 768px) {
+
+  .md\:pointer-events-auto {
+    pointer-events: auto;
+  }
 
   .md\:mx-8 {
     margin-left: 2rem;
@@ -2871,6 +2915,10 @@ html.dark input::-webkit-calendar-picker-indicator {
 
   .md\:hidden {
     display: none;
+  }
+
+  .md\:h-\[calc\(100vh-80px\)\] {
+    height: calc(100vh - 80px);
   }
 
   .md\:w-72 {
@@ -2903,6 +2951,10 @@ html.dark input::-webkit-calendar-picker-indicator {
 }
 
 @media (min-width: 1024px) {
+
+  .lg\:h-\[calc\(100vh-96px\)\] {
+    height: calc(100vh - 96px);
+  }
 
   .lg\:px-10 {
     padding-left: 2.5rem;
