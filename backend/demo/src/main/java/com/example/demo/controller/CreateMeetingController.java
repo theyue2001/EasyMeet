@@ -32,6 +32,12 @@ public class CreateMeetingController {
     @Autowired
     private MeetingService meetingService;
 
+    @Autowired
+    private com.example.demo.repository.ParticipantRepository participantRepo;
+
+    @Autowired
+    private com.example.demo.repository.ParticipantAvailabilityRepository availabilityRepo;
+
     // ✅ 你原本的 selections 仍保留 in-memory
     private final Map<String, Map<String, List<String>>> selectionStorage = new ConcurrentHashMap<>();
 
@@ -65,26 +71,6 @@ public class CreateMeetingController {
     }
 
     /** ✅ 邀請：DB 記錄 + 寄信 */
-    // @PostMapping("/invite")
-    // public ResponseEntity<?> sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
-    //     if (request.getMeetingCode() == null || request.getMeetingCode().isBlank()) {
-    //         return ResponseEntity.badRequest().body("meetingCode 缺少");
-    //     }
-    //     if (request.getEmails() == null || request.getEmails().isEmpty()) {
-    //         return ResponseEntity.badRequest().body("emails 缺少");
-    //     }
-
-    //     // 1) DB 記錄邀請名單（participants + meeting_participants）
-    //     meetingService.inviteParticipants(request.getMeetingCode(), request.getEmails());
-
-    //     // 2) 寄信
-    //     for (String email : request.getEmails()) {
-    //         String link = "https://easymeet-frontend.onrender.com/meeting/" + request.getMeetingCode();
-    //         emailService.sendMeetingInvitation(email, link, request.getMeetingTitle());
-    //     }
-    //     return ResponseEntity.ok().build();
-    // }
-
     @PostMapping("/invite")
     public void sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
         if (request.getEmails() == null) return;
@@ -112,11 +98,39 @@ public class CreateMeetingController {
     }
 
     /** ✅ selections：移除 blocked slot 檢查，純 in-memory 存 */
+    // @PostMapping("/{code}/selections")
+    // public ResponseEntity<?> submitSelections(@PathVariable String code,
+    //                                          @RequestBody Map<String, Object> payload,
+    //                                          Authentication authentication) {
+    //     if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
+
+    //     String displayName;
+    //     if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+    //         displayName = oauth2User.getAttribute("name");
+    //     } else {
+    //         displayName = authentication.getName();
+    //     }
+
+    //     @SuppressWarnings("unchecked")
+    //     List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
+
+    //     selectionStorage
+    //             .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
+    //             .put(displayName, selectedSlots);
+
+    //     return ResponseEntity.ok().build();
+    // }
+
     @PostMapping("/{code}/selections")
     public ResponseEntity<?> submitSelections(@PathVariable String code,
-                                             @RequestBody Map<String, Object> payload,
-                                             Authentication authentication) {
+                                            @RequestBody Map<String, Object> payload,
+                                            Authentication authentication,
+                                            HttpServletRequest request) {
+
         if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
+
+        String email = getUserEmail(authentication, request);
+        if (email == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
 
         String displayName;
         if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
@@ -124,45 +138,91 @@ public class CreateMeetingController {
         } else {
             displayName = authentication.getName();
         }
+        if (displayName == null || displayName.isBlank()) displayName = email;
 
         @SuppressWarnings("unchecked")
         List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
 
-        selectionStorage
-                .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
-                .put(displayName, selectedSlots);
+        // 1) upsert participant（主檔）
+        com.example.demo.entity.ParticipantEntity p = participantRepo.findById(email)
+                .orElseGet(() -> {
+                    com.example.demo.entity.ParticipantEntity x = new com.example.demo.entity.ParticipantEntity();
+                    x.setEmail(email);
+                    return x;
+                });
+        p.setName(displayName);
+        participantRepo.save(p);
+
+        // 2) 清掉舊回覆
+        availabilityRepo.deleteByMeetingCodeAndParticipant_Email(code, email);
+
+        // 3) 寫入新回覆
+        for (String slot : selectedSlots) {
+            availabilityRepo.save(new com.example.demo.entity.ParticipantAvailabilityEntity(code, p, slot));
+        }
 
         return ResponseEntity.ok().build();
     }
 
+
+    // @GetMapping("/{code}/slot-stats")
+    // public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
+    //     Map<String, List<String>> userSelections = selectionStorage.getOrDefault(code, new HashMap<>());
+    //     Map<String, Map<String, Object>> slotInfo = new HashMap<>();
+
+    //     for (Map.Entry<String, List<String>> entry : userSelections.entrySet()) {
+    //         String user = entry.getKey();
+    //         List<String> slots = entry.getValue();
+
+    //         for (String slot : slots) {
+    //             slotInfo.computeIfAbsent(slot, k -> {
+    //                 Map<String, Object> map = new HashMap<>();
+    //                 map.put("count", 0);
+    //                 map.put("users", new ArrayList<String>());
+    //                 return map;
+    //             });
+
+    //             Map<String, Object> info = slotInfo.get(slot);
+    //             int currentCount = (int) info.get("count");
+    //             info.put("count", currentCount + 1);
+
+    //             @SuppressWarnings("unchecked")
+    //             List<String> users = (List<String>) info.get("users");
+    //             users.add(user);
+    //         }
+    //     }
+    //     return slotInfo;
+    // }
     @GetMapping("/{code}/slot-stats")
     public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
-        Map<String, List<String>> userSelections = selectionStorage.getOrDefault(code, new HashMap<>());
+
+        List<com.example.demo.entity.ParticipantAvailabilityEntity> rows =
+                availabilityRepo.findByMeetingCode(code);
+
         Map<String, Map<String, Object>> slotInfo = new HashMap<>();
 
-        for (Map.Entry<String, List<String>> entry : userSelections.entrySet()) {
-            String user = entry.getKey();
-            List<String> slots = entry.getValue();
+        for (var r : rows) {
+            String slot = r.getSlot();
+            String user = r.getParticipant().getName() != null ? r.getParticipant().getName() : r.getParticipant().getEmail();
 
-            for (String slot : slots) {
-                slotInfo.computeIfAbsent(slot, k -> {
-                    Map<String, Object> map = new HashMap<>();
-                    map.put("count", 0);
-                    map.put("users", new ArrayList<String>());
-                    return map;
-                });
+            slotInfo.computeIfAbsent(slot, k -> {
+                Map<String, Object> map = new HashMap<>();
+                map.put("count", 0);
+                map.put("users", new ArrayList<String>());
+                return map;
+            });
 
-                Map<String, Object> info = slotInfo.get(slot);
-                int currentCount = (int) info.get("count");
-                info.put("count", currentCount + 1);
+            Map<String, Object> info = slotInfo.get(slot);
+            info.put("count", (int) info.get("count") + 1);
 
-                @SuppressWarnings("unchecked")
-                List<String> users = (List<String>) info.get("users");
-                users.add(user);
-            }
+            @SuppressWarnings("unchecked")
+            List<String> users = (List<String>) info.get("users");
+            users.add(user);
         }
+
         return slotInfo;
     }
+
 
     @GetMapping("/my")
     public List<Map<String, String>> getMyMeetings(Authentication authentication, HttpServletRequest request) {
