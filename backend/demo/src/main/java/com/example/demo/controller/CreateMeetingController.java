@@ -163,7 +163,7 @@ public class CreateMeetingController {
 
         return ResponseEntity.ok().build();
     }
-
+    //0128 資料庫
     // @PostMapping("/{code}/selections")
     // public ResponseEntity<?> submitSelections(@PathVariable String code,
     //                                         @RequestBody Map<String, Object> payload,
@@ -254,6 +254,7 @@ public class CreateMeetingController {
         }
         return slotInfo;
     }
+    //0128 資料庫
     // @GetMapping("/{code}/slot-stats")
     // public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
 
