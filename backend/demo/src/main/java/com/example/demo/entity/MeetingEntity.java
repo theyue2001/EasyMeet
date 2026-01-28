@@ -3,7 +3,8 @@ package com.example.demo.entity;
 import com.example.demo.dto.MeetingDTO;
 import jakarta.persistence.*;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "meetings")
@@ -27,16 +28,6 @@ public class MeetingEntity {
     @Column(name = "slot")
     private List<String> timeSlots = new ArrayList<>();
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "meeting_blocked_slots", joinColumns = @JoinColumn(name = "meeting_code"))
-    @Column(name = "blocked_slot")
-    private Set<String> blockedSlots = new HashSet<>();
-
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "meeting_invited_emails", joinColumns = @JoinColumn(name = "meeting_code"))
-    @Column(name = "email")
-    private List<String> invitedEmails = new ArrayList<>();
-
     // ===== mapper =====
     public static MeetingEntity fromDTO(String code, MeetingDTO dto) {
         MeetingEntity e = new MeetingEntity();
@@ -48,11 +39,7 @@ public class MeetingEntity {
         e.endTime = dto.getEndTime();
         e.interval = dto.getInterval();
         e.creatorEmail = dto.getCreatorEmail();
-
         e.timeSlots = dto.getTimeSlots() != null ? new ArrayList<>(dto.getTimeSlots()) : new ArrayList<>();
-        e.blockedSlots = dto.getBlockedSlots() != null ? new HashSet<>(dto.getBlockedSlots()) : new HashSet<>();
-        e.invitedEmails = dto.getInvitedEmails() != null ? new ArrayList<>(dto.getInvitedEmails()) : new ArrayList<>();
-
         return e;
     }
 
@@ -67,10 +54,6 @@ public class MeetingEntity {
 
         dto.setCreatorEmail(this.creatorEmail);
         dto.setTimeSlots(this.timeSlots != null ? new ArrayList<>(this.timeSlots) : new ArrayList<>());
-        dto.setBlockedSlots(this.blockedSlots != null ? new HashSet<>(this.blockedSlots) : new HashSet<>());
-        dto.setInvitedEmails(this.invitedEmails != null ? new ArrayList<>(this.invitedEmails) : new ArrayList<>());
-
-        // 你原本的 invitees 欄位目前沒有用到 DB，就先不存（或之後再擴充）
         return dto;
     }
 
@@ -101,10 +84,4 @@ public class MeetingEntity {
 
     public List<String> getTimeSlots() { return timeSlots; }
     public void setTimeSlots(List<String> timeSlots) { this.timeSlots = timeSlots; }
-
-    public Set<String> getBlockedSlots() { return blockedSlots; }
-    public void setBlockedSlots(Set<String> blockedSlots) { this.blockedSlots = blockedSlots; }
-
-    public List<String> getInvitedEmails() { return invitedEmails; }
-    public void setInvitedEmails(List<String> invitedEmails) { this.invitedEmails = invitedEmails; }
 }

@@ -1,6 +1,8 @@
 package com.example.demo.dto;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 public class MeetingDTO {
     private String title;
@@ -8,14 +10,17 @@ public class MeetingDTO {
     private String endDate;
     private String startTime;
     private String endTime;
-    private int interval;
+
+    // ✅ 改成 Integer，避免沒傳時變 0
+    private Integer interval;
+
     private List<String> invitees;
     private List<String> timeSlots;
     private String creatorEmail;
     private List<String> invitedEmails;
-    private java.util.Set<String> blockedSlots = new java.util.HashSet<>();
 
-    // 🧠 Getters & Setters
+    private Set<String> blockedSlots = new HashSet<>(); // 你說之後可以不用，但先留著不影響
+
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
 
@@ -31,38 +36,23 @@ public class MeetingDTO {
     public String getEndTime() { return endTime; }
     public void setEndTime(String endTime) { this.endTime = endTime; }
 
-    public int getInterval() { return interval; }
-    public void setInterval(int interval) { this.interval = interval; }
+    public Integer getInterval() { return interval; }
+    public void setInterval(Integer interval) { this.interval = interval; }
 
     public List<String> getInvitees() { return invitees; }
     public void setInvitees(List<String> invitees) { this.invitees = invitees; }
 
-    public List<String> getTimeSlots() {
-        return timeSlots;
-    }
-    public void setTimeSlots(List<String> timeSlots) {
-        this.timeSlots = timeSlots;
-    }
+    public List<String> getTimeSlots() { return timeSlots; }
+    public void setTimeSlots(List<String> timeSlots) { this.timeSlots = timeSlots; }
 
-    public String getCreatorEmail() {
-        return creatorEmail;
-    }
+    public String getCreatorEmail() { return creatorEmail; }
+    public void setCreatorEmail(String creatorEmail) { this.creatorEmail = creatorEmail; }
 
-    public void setCreatorEmail(String creatorEmail) {
-        this.creatorEmail = creatorEmail;
-    }
-    public List<String> getInvitedEmails() {
-        return invitedEmails;
-    }
+    public List<String> getInvitedEmails() { return invitedEmails; }
+    public void setInvitedEmails(List<String> invitedEmails) { this.invitedEmails = invitedEmails; }
 
-    public void setInvitedEmails(List<String> invitedEmails) {
-        this.invitedEmails = invitedEmails;
-    }
-
-    public java.util.Set<String> getBlockedSlots() { 
-    return blockedSlots; 
-    }
-    public void setBlockedSlots(java.util.Set<String> blockedSlots) { 
-        this.blockedSlots = blockedSlots != null ? blockedSlots : new java.util.HashSet<>(); 
+    public Set<String> getBlockedSlots() { return blockedSlots; }
+    public void setBlockedSlots(Set<String> blockedSlots) {
+        this.blockedSlots = (blockedSlots != null) ? blockedSlots : new HashSet<>();
     }
 }

@@ -1,9 +1,9 @@
 package com.example.demo.controller;
 
 import com.example.demo.Services.EmailService;
+import com.example.demo.Services.MeetingService;
 import com.example.demo.dto.InvitationRequestDTO;
 import com.example.demo.dto.MeetingDTO;
-import com.example.demo.Services.MeetingService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,11 +32,10 @@ public class CreateMeetingController {
     @Autowired
     private MeetingService meetingService;
 
-    // ✅ selections 仍保留 in-memory（符合你需求）
+    // ✅ 你原本的 selections 仍保留 in-memory
     private final Map<String, Map<String, List<String>>> selectionStorage = new ConcurrentHashMap<>();
 
     private String getUserEmail(Authentication authentication, HttpServletRequest request) {
-        // 1) OAuth2 登入（Google）
         if (authentication != null && authentication.isAuthenticated()) {
             if (authentication.getPrincipal() instanceof OAuth2User oauth) {
                 String email = oauth.getAttribute("email");
@@ -46,7 +45,6 @@ public class CreateMeetingController {
             if (name != null && name.contains("@")) return name;
         }
 
-        // 2) Bearer Token（Authorization header）
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
@@ -56,7 +54,6 @@ public class CreateMeetingController {
             } catch (Exception ignore) {}
         }
 
-        // 3) Cookie（自家 JWT）
         Cookie c = WebUtils.getCookie(request, "jwt");
         if (c != null) {
             try {
@@ -67,8 +64,31 @@ public class CreateMeetingController {
         return null;
     }
 
+    /** ✅ 邀請：DB 記錄 + 寄信 */
+    // @PostMapping("/invite")
+    // public ResponseEntity<?> sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
+    //     if (request.getMeetingCode() == null || request.getMeetingCode().isBlank()) {
+    //         return ResponseEntity.badRequest().body("meetingCode 缺少");
+    //     }
+    //     if (request.getEmails() == null || request.getEmails().isEmpty()) {
+    //         return ResponseEntity.badRequest().body("emails 缺少");
+    //     }
+
+    //     // 1) DB 記錄邀請名單（participants + meeting_participants）
+    //     meetingService.inviteParticipants(request.getMeetingCode(), request.getEmails());
+
+    //     // 2) 寄信
+    //     for (String email : request.getEmails()) {
+    //         String link = "https://easymeet-frontend.onrender.com/meeting/" + request.getMeetingCode();
+    //         emailService.sendMeetingInvitation(email, link, request.getMeetingTitle());
+    //     }
+    //     return ResponseEntity.ok().build();
+    // }
+
     @PostMapping("/invite")
     public void sendMeetingInvitations(@RequestBody InvitationRequestDTO request) {
+        if (request.getEmails() == null) return;
+
         for (String email : request.getEmails()) {
             String link = "https://easymeet-frontend.onrender.com/meeting/" + request.getMeetingCode();
             emailService.sendMeetingInvitation(email, link, request.getMeetingTitle());
@@ -91,11 +111,11 @@ public class CreateMeetingController {
         return meetingService.getMeeting(code);
     }
 
+    /** ✅ selections：移除 blocked slot 檢查，純 in-memory 存 */
     @PostMapping("/{code}/selections")
     public ResponseEntity<?> submitSelections(@PathVariable String code,
                                              @RequestBody Map<String, Object> payload,
                                              Authentication authentication) {
-        MeetingDTO meeting = meetingService.getMeeting(code); // ✅ 先 cache 再 DB
         if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
 
         String displayName;
@@ -108,44 +128,9 @@ public class CreateMeetingController {
         @SuppressWarnings("unchecked")
         List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
 
-        Set<String> blocked = meeting.getBlockedSlots() != null ? meeting.getBlockedSlots() : Set.of();
-        List<String> illegal = selectedSlots.stream().filter(blocked::contains).toList();
-        if (!illegal.isEmpty()) {
-            return ResponseEntity.badRequest().body("包含不可選時段：" + illegal);
-        }
-
         selectionStorage
                 .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
                 .put(displayName, selectedSlots);
-
-        return ResponseEntity.ok().build();
-    }
-
-    // 小 DTO
-    static class BlockedSlotsDTO {
-        private List<String> blockedSlots;
-        public List<String> getBlockedSlots() { return blockedSlots; }
-        public void setBlockedSlots(List<String> blockedSlots) { this.blockedSlots = blockedSlots; }
-    }
-
-    @PostMapping("/{code}/blocked-slots")
-    public ResponseEntity<?> updateBlockedSlots(@PathVariable String code,
-                                               @RequestBody BlockedSlotsDTO body,
-                                               Authentication authentication,
-                                               HttpServletRequest request) {
-
-        MeetingDTO meeting = meetingService.getMeeting(code);
-
-        String email = getUserEmail(authentication, request);
-        if (email == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-
-        if (!email.equalsIgnoreCase(meeting.getCreatorEmail()))
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("只有建立者可以設定不可時段");
-
-        Set<String> incoming = new HashSet<>(Optional.ofNullable(body.getBlockedSlots()).orElse(List.of()));
-
-        // ✅ DB + cache 同步更新
-        meetingService.updateBlockedSlots(code, incoming);
 
         return ResponseEntity.ok().build();
     }
@@ -176,7 +161,6 @@ public class CreateMeetingController {
                 users.add(user);
             }
         }
-
         return slotInfo;
     }
 
@@ -184,22 +168,15 @@ public class CreateMeetingController {
     public List<Map<String, String>> getMyMeetings(Authentication authentication, HttpServletRequest request) {
         String email = getUserEmail(authentication, request);
         if (email == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登入");
-
-        return meetingService.getMyMeetings(email); // ✅ DB 為準
+        return meetingService.getMyMeetings(email);
     }
 
-    // 你原本的 participated 是靠 invitedEmails + meetingStorage 遍歷
-    // 現在 meeting 在 DB，invitedEmails 也存 DB，所以我們用 DB 查 my meetings + 再過濾會很慢
-    // 先用「掃 DB 全部 meetings」的簡單版本（先能跑），後續再優化成 repository query
     @GetMapping("/participated")
     public List<Map<String, String>> getParticipatedMeetings(Authentication authentication, HttpServletRequest request) {
         String email = getUserEmail(authentication, request);
         if (email == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "未登入");
 
-        // ⚠️ 簡易版：先讀出可能需要的 meeting（如果資料量大再改 query）
-        // 這裡用 service.getMeeting 會一個個查，太慢；先直接用 repository 更好
-        // 但你現在要「可貼上能跑」，我先給最安全版本：回傳空陣列，避免錯誤
-        // 若你真的有用到 participated，我再給你完整 DB query 版本
+        // 你目前沒實作 participated 的 DB 查詢，先維持空陣列（保守可跑）
         return new ArrayList<>();
     }
 
