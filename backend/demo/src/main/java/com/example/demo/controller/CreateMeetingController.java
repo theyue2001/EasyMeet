@@ -41,32 +41,75 @@ public class CreateMeetingController {
     // ✅ 你原本的 selections 仍保留 in-memory
     private final Map<String, Map<String, List<String>>> selectionStorage = new ConcurrentHashMap<>();
 
+    // private String getUserEmail(Authentication authentication, HttpServletRequest request) {
+    //     if (authentication != null && authentication.isAuthenticated()) {
+    //         if (authentication.getPrincipal() instanceof OAuth2User oauth) {
+    //             String email = oauth.getAttribute("email");
+    //             if (email != null) return email;
+    //         }
+    //         String name = authentication.getName();
+    //         if (name != null && name.contains("@")) return name;
+    //     }
+
+    //     String authHeader = request.getHeader("Authorization");
+    //     if (authHeader != null && authHeader.startsWith("Bearer ")) {
+    //         String token = authHeader.substring(7);
+    //         try {
+    //             String email = jwtUtil.extractEmail(token);
+    //             if (email != null) return email;
+    //         } catch (Exception ignore) {}
+    //     }
+
+    //     Cookie c = WebUtils.getCookie(request, "jwt");
+    //     if (c != null) {
+    //         try {
+    //             String email = jwtUtil.extractEmail(c.getValue());
+    //             if (email != null) return email;
+    //         } catch (Exception ignore) {}
+    //     }
+    //     return null;
+    // }
+
     private String getUserEmail(Authentication authentication, HttpServletRequest request) {
-        if (authentication != null && authentication.isAuthenticated()) {
-            if (authentication.getPrincipal() instanceof OAuth2User oauth) {
-                String email = oauth.getAttribute("email");
-                if (email != null) return email;
-            }
-            String name = authentication.getName();
-            if (name != null && name.contains("@")) return name;
+    // 1) OAuth2 登入（Google）
+    if (authentication != null && authentication.isAuthenticated()) {
+        if (authentication.getPrincipal() instanceof OAuth2User oauth) {
+            // 常見 key：email
+            String email = oauth.getAttribute("email");
+            if (email != null && !email.isBlank()) return email;
+
+            // 有些情況下會放在 attributes 的其他 key（保守多撈幾個）
+            Object upn = oauth.getAttributes().get("upn");
+            if (upn instanceof String s && !s.isBlank()) return s;
+
+            Object preferred = oauth.getAttributes().get("preferred_username");
+            if (preferred instanceof String s && !s.isBlank()) return s;
         }
 
+        // ✅ 不要再要求含 @，先回傳 name 當作 userKey（至少不要變成 null）
+        String name = authentication.getName();
+            if (name != null && !name.isBlank() && !"anonymousUser".equalsIgnoreCase(name)) return name;
+        }
+
+        // 2) Bearer Token（Authorization header）
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
             try {
                 String email = jwtUtil.extractEmail(token);
-                if (email != null) return email;
+                if (email != null && !email.isBlank()) return email;
             } catch (Exception ignore) {}
         }
 
+        // 3) Cookie（自家 JWT）
         Cookie c = WebUtils.getCookie(request, "jwt");
         if (c != null) {
             try {
                 String email = jwtUtil.extractEmail(c.getValue());
-                if (email != null) return email;
+                if (email != null && !email.isBlank()) return email;
             } catch (Exception ignore) {}
         }
+
         return null;
     }
 
@@ -127,42 +170,60 @@ public class CreateMeetingController {
                                             Authentication authentication,
                                             HttpServletRequest request) {
 
-        if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-
-        String email = getUserEmail(authentication, request);
-        if (email == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-
-        String displayName;
-        if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
-            displayName = oauth2User.getAttribute("name");
-        } else {
-            displayName = authentication.getName();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
         }
-        if (displayName == null || displayName.isBlank()) displayName = email;
+
+        // 1) 優先用 OAuth2User 取 email/name（你現在「有登入」多半就是這種）
+        String email = null;
+        String displayName = null;
+
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof OAuth2User oauth) {
+            email = oauth.getAttribute("email");
+            displayName = oauth.getAttribute("name");
+        }
+
+        // 2) 若不是 OAuth2，再嘗試 JWT（header / cookie）
+        if (email == null || email.isBlank()) {
+            email = getUserEmail(authentication, request); // 你原本的函式
+        }
+
+        // 3) 最後 fallback：authentication.getName()
+        if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
+            email = authentication.getName();
+        }
+
+        if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
+        }
+
+        if (displayName == null || displayName.isBlank()) {
+            displayName = email;
+        }
 
         @SuppressWarnings("unchecked")
         List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
 
-        // 1) upsert participant（主檔）
-        com.example.demo.entity.ParticipantEntity p = participantRepo.findById(email)
-                .orElseGet(() -> {
-                    com.example.demo.entity.ParticipantEntity x = new com.example.demo.entity.ParticipantEntity();
-                    x.setEmail(email);
-                    return x;
-                });
+        // === 不用 lambda，避免 effectively final 問題 ===
+        com.example.demo.entity.ParticipantEntity p = participantRepo.findById(email).orElse(null);
+        if (p == null) {
+            p = new com.example.demo.entity.ParticipantEntity();
+            p.setEmail(email);
+        }
         p.setName(displayName);
         participantRepo.save(p);
 
-        // 2) 清掉舊回覆
+        // 先刪舊資料再寫新資料
         availabilityRepo.deleteByMeetingCodeAndParticipant_Email(code, email);
 
-        // 3) 寫入新回覆
         for (String slot : selectedSlots) {
             availabilityRepo.save(new com.example.demo.entity.ParticipantAvailabilityEntity(code, p, slot));
         }
 
         return ResponseEntity.ok().build();
     }
+
 
 
     // @GetMapping("/{code}/slot-stats")
