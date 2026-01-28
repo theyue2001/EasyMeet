@@ -141,148 +141,148 @@ public class CreateMeetingController {
     }
 
     /** ✅ selections：移除 blocked slot 檢查，純 in-memory 存 */
-    // @PostMapping("/{code}/selections")
-    // public ResponseEntity<?> submitSelections(@PathVariable String code,
-    //                                          @RequestBody Map<String, Object> payload,
-    //                                          Authentication authentication) {
-    //     if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-
-    //     String displayName;
-    //     if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
-    //         displayName = oauth2User.getAttribute("name");
-    //     } else {
-    //         displayName = authentication.getName();
-    //     }
-
-    //     @SuppressWarnings("unchecked")
-    //     List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
-
-    //     selectionStorage
-    //             .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
-    //             .put(displayName, selectedSlots);
-
-    //     return ResponseEntity.ok().build();
-    // }
-
     @PostMapping("/{code}/selections")
     public ResponseEntity<?> submitSelections(@PathVariable String code,
-                                            @RequestBody Map<String, Object> payload,
-                                            Authentication authentication,
-                                            HttpServletRequest request) {
+                                             @RequestBody Map<String, Object> payload,
+                                             Authentication authentication) {
+        if (authentication == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
 
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-        }
-
-        // 1) 優先用 OAuth2User 取 email/name（你現在「有登入」多半就是這種）
-        String email = null;
-        String displayName = null;
-
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof OAuth2User oauth) {
-            email = oauth.getAttribute("email");
-            displayName = oauth.getAttribute("name");
-        }
-
-        // 2) 若不是 OAuth2，再嘗試 JWT（header / cookie）
-        if (email == null || email.isBlank()) {
-            email = getUserEmail(authentication, request); // 你原本的函式
-        }
-
-        // 3) 最後 fallback：authentication.getName()
-        if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
-            email = authentication.getName();
-        }
-
-        if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
-        }
-
-        if (displayName == null || displayName.isBlank()) {
-            displayName = email;
+        String displayName;
+        if (authentication.getPrincipal() instanceof OAuth2User oauth2User) {
+            displayName = oauth2User.getAttribute("name");
+        } else {
+            displayName = authentication.getName();
         }
 
         @SuppressWarnings("unchecked")
         List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
 
-        // === 不用 lambda，避免 effectively final 問題 ===
-        com.example.demo.entity.ParticipantEntity p = participantRepo.findById(email).orElse(null);
-        if (p == null) {
-            p = new com.example.demo.entity.ParticipantEntity();
-            p.setEmail(email);
-        }
-        p.setName(displayName);
-        participantRepo.save(p);
-
-        // 先刪舊資料再寫新資料
-        availabilityRepo.deleteByMeetingCodeAndParticipant_Email(code, email);
-
-        for (String slot : selectedSlots) {
-            availabilityRepo.save(new com.example.demo.entity.ParticipantAvailabilityEntity(code, p, slot));
-        }
+        selectionStorage
+                .computeIfAbsent(code, k -> new ConcurrentHashMap<>())
+                .put(displayName, selectedSlots);
 
         return ResponseEntity.ok().build();
     }
 
+    // @PostMapping("/{code}/selections")
+    // public ResponseEntity<?> submitSelections(@PathVariable String code,
+    //                                         @RequestBody Map<String, Object> payload,
+    //                                         Authentication authentication,
+    //                                         HttpServletRequest request) {
 
-
-    // @GetMapping("/{code}/slot-stats")
-    // public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
-    //     Map<String, List<String>> userSelections = selectionStorage.getOrDefault(code, new HashMap<>());
-    //     Map<String, Map<String, Object>> slotInfo = new HashMap<>();
-
-    //     for (Map.Entry<String, List<String>> entry : userSelections.entrySet()) {
-    //         String user = entry.getKey();
-    //         List<String> slots = entry.getValue();
-
-    //         for (String slot : slots) {
-    //             slotInfo.computeIfAbsent(slot, k -> {
-    //                 Map<String, Object> map = new HashMap<>();
-    //                 map.put("count", 0);
-    //                 map.put("users", new ArrayList<String>());
-    //                 return map;
-    //             });
-
-    //             Map<String, Object> info = slotInfo.get(slot);
-    //             int currentCount = (int) info.get("count");
-    //             info.put("count", currentCount + 1);
-
-    //             @SuppressWarnings("unchecked")
-    //             List<String> users = (List<String>) info.get("users");
-    //             users.add(user);
-    //         }
+    //     if (authentication == null || !authentication.isAuthenticated()) {
+    //         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
     //     }
-    //     return slotInfo;
+
+    //     // 1) 優先用 OAuth2User 取 email/name（你現在「有登入」多半就是這種）
+    //     String email = null;
+    //     String displayName = null;
+
+    //     Object principal = authentication.getPrincipal();
+    //     if (principal instanceof OAuth2User oauth) {
+    //         email = oauth.getAttribute("email");
+    //         displayName = oauth.getAttribute("name");
+    //     }
+
+    //     // 2) 若不是 OAuth2，再嘗試 JWT（header / cookie）
+    //     if (email == null || email.isBlank()) {
+    //         email = getUserEmail(authentication, request); // 你原本的函式
+    //     }
+
+    //     // 3) 最後 fallback：authentication.getName()
+    //     if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
+    //         email = authentication.getName();
+    //     }
+
+    //     if (email == null || email.isBlank() || "anonymousUser".equalsIgnoreCase(email)) {
+    //         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("未登入");
+    //     }
+
+    //     if (displayName == null || displayName.isBlank()) {
+    //         displayName = email;
+    //     }
+
+    //     @SuppressWarnings("unchecked")
+    //     List<String> selectedSlots = (List<String>) payload.getOrDefault("selectedSlots", List.of());
+
+    //     // === 不用 lambda，避免 effectively final 問題 ===
+    //     com.example.demo.entity.ParticipantEntity p = participantRepo.findById(email).orElse(null);
+    //     if (p == null) {
+    //         p = new com.example.demo.entity.ParticipantEntity();
+    //         p.setEmail(email);
+    //     }
+    //     p.setName(displayName);
+    //     participantRepo.save(p);
+
+    //     // 先刪舊資料再寫新資料
+    //     availabilityRepo.deleteByMeetingCodeAndParticipant_Email(code, email);
+
+    //     for (String slot : selectedSlots) {
+    //         availabilityRepo.save(new com.example.demo.entity.ParticipantAvailabilityEntity(code, p, slot));
+    //     }
+
+    //     return ResponseEntity.ok().build();
     // }
+
+
+
     @GetMapping("/{code}/slot-stats")
     public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
-
-        List<com.example.demo.entity.ParticipantAvailabilityEntity> rows =
-                availabilityRepo.findByMeetingCode(code);
-
+        Map<String, List<String>> userSelections = selectionStorage.getOrDefault(code, new HashMap<>());
         Map<String, Map<String, Object>> slotInfo = new HashMap<>();
 
-        for (var r : rows) {
-            String slot = r.getSlot();
-            String user = r.getParticipant().getName() != null ? r.getParticipant().getName() : r.getParticipant().getEmail();
+        for (Map.Entry<String, List<String>> entry : userSelections.entrySet()) {
+            String user = entry.getKey();
+            List<String> slots = entry.getValue();
 
-            slotInfo.computeIfAbsent(slot, k -> {
-                Map<String, Object> map = new HashMap<>();
-                map.put("count", 0);
-                map.put("users", new ArrayList<String>());
-                return map;
-            });
+            for (String slot : slots) {
+                slotInfo.computeIfAbsent(slot, k -> {
+                    Map<String, Object> map = new HashMap<>();
+                    map.put("count", 0);
+                    map.put("users", new ArrayList<String>());
+                    return map;
+                });
 
-            Map<String, Object> info = slotInfo.get(slot);
-            info.put("count", (int) info.get("count") + 1);
+                Map<String, Object> info = slotInfo.get(slot);
+                int currentCount = (int) info.get("count");
+                info.put("count", currentCount + 1);
 
-            @SuppressWarnings("unchecked")
-            List<String> users = (List<String>) info.get("users");
-            users.add(user);
+                @SuppressWarnings("unchecked")
+                List<String> users = (List<String>) info.get("users");
+                users.add(user);
+            }
         }
-
         return slotInfo;
     }
+    // @GetMapping("/{code}/slot-stats")
+    // public Map<String, Map<String, Object>> getSlotStats(@PathVariable String code) {
+
+    //     List<com.example.demo.entity.ParticipantAvailabilityEntity> rows =
+    //             availabilityRepo.findByMeetingCode(code);
+
+    //     Map<String, Map<String, Object>> slotInfo = new HashMap<>();
+
+    //     for (var r : rows) {
+    //         String slot = r.getSlot();
+    //         String user = r.getParticipant().getName() != null ? r.getParticipant().getName() : r.getParticipant().getEmail();
+
+    //         slotInfo.computeIfAbsent(slot, k -> {
+    //             Map<String, Object> map = new HashMap<>();
+    //             map.put("count", 0);
+    //             map.put("users", new ArrayList<String>());
+    //             return map;
+    //         });
+
+    //         Map<String, Object> info = slotInfo.get(slot);
+    //         info.put("count", (int) info.get("count") + 1);
+
+    //         @SuppressWarnings("unchecked")
+    //         List<String> users = (List<String>) info.get("users");
+    //         users.add(user);
+    //     }
+
+    //     return slotInfo;
+    // }
 
 
     @GetMapping("/my")
